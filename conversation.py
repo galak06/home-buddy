@@ -1,5 +1,6 @@
 import base64
 import os
+import threading
 import io
 import urllib.request
 import wave
@@ -29,7 +30,8 @@ def system():
         "אם בהקלטה יש רק רעש, שקט, טלוויזיה, רדיו או אנשים שמדברים ביניהם ולא עונים לך, החזר heard ריק. "
         "אם יש דיבור אבל לא הבנת, בקש בנחמדות שיחזרו. "
         "תמלל רק את ההקלטה הזו, לא משפטים מהשיחה הקודמת. סמן done רק אם הם נפרדים או מבקשים שתפסיק. "
-        'ענה רק ב-JSON: {"heard": "מה שהם אמרו", "reply": "...", "done": true/false}'
+        "אם מבקשים שתלכי לישון, שתשתקי או שלא תדברי עד שיקראו לך, סמן sleep ותגיד לילה טוב קצר. "
+        'ענה רק ב-JSON: {"heard": "מה שהם אמרו", "reply": "...", "done": true/false, "sleep": true/false}'
     )
 
 
@@ -114,6 +116,10 @@ def reply(history, audio):
     return openrouter.chat_json(body)
 
 
+# Set when someone tells her to sleep: she says nothing on her own until her name is called
+asleep = threading.Event()
+
+
 def talk(first_line, first_audio=None, must_hear=None):
     # Say the opening line, then go back and forth until they stop answering.
     # With first_audio (someone called her by name), answer what they said instead of opening.
@@ -136,11 +142,18 @@ def talk(first_line, first_audio=None, must_hear=None):
         if turn == 0 and must_hear and not must_hear(answer["heard"]):
             print(f"  (false wake: {answer['heard']})")  # the local check heard the name, the real model did not
             return
+        if turn == 0 and first_audio is not None and asleep.is_set():
+            asleep.clear()  # called by name: awake again
+            print("  (awake)")
         print(f"  heard: {answer.get('heard')}")
         memory.add("בן בית", answer.get("heard"))
         print(f"  reply: {answer.get('reply')}")
         history += [f"בן בית: {answer.get('heard', '')}", f"עוזר: {answer.get('reply', '')}"]
         if answer.get("reply"):
             speak_and_wait(answer["reply"])
+        if answer.get("sleep"):
+            asleep.set()
+            print("  (asleep until someone calls her name)")
+            return
         if answer.get("done"):
             return
