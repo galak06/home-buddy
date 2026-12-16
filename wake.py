@@ -34,10 +34,9 @@ def phrases(busy):
         level = conversation.speech_level(data, rate)
         levels = (levels + [level])[-100:]  # the last 10 s set the room's noise
         before = (before + [data])[-4:]      # 0.4 s kept, so the soft start of the name isn't cut
-        threshold = max(config.SPEECH_LEVEL, np.percentile(levels, 20) * config.SPEECH_OVER_NOISE)
         if len(levels) < 10:
             continue  # first second: still learning the room's noise
-        if level > threshold:
+        if level > conversation.threshold(levels):
             if not chunks:
                 chunks = before[:-1]
             chunks.append(data)

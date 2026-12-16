@@ -1,6 +1,8 @@
 import base64
 import json
 import subprocess
+import threading
+import time
 import urllib.request
 
 import sounddevice as sd
@@ -18,17 +20,45 @@ def system():
     )
 
 
+_talking = 0  # how many lines are being spoken right now
+_lock = threading.Lock()
+
+
+def speaking():
+    # True while she speaks (and half a second after): the name listener must not hear her own voice
+    return _talking > 0
+
+
+def _speaking(delta):
+    global _talking
+    with _lock:
+        _talking += delta
+
+
 def say(text, wait=True):
     # The free macOS voice: the fallback, and the only voice once over the spending cap
-    cmd = ["say", "-v", config.VOICE, text]
-    if wait:
-        subprocess.run(cmd)
-    else:
-        subprocess.Popen(cmd)
+    if not wait:
+        threading.Thread(target=say, args=(text,), daemon=True).start()
+        return
+    _speaking(1)
+    try:
+        subprocess.run(["say", "-v", config.VOICE, text])
+        time.sleep(0.5)
+    finally:
+        _speaking(-1)
 
 
 def speak(text):
     # Streams the AI voice to the speakers as it arrives; falls back to macOS say.
+    _speaking(1)
+    try:
+        _speak(text)
+        time.sleep(0.5)  # the room's echo of her last word
+    finally:
+        _speaking(-1)
+
+
+def _speak(text):
     try:
         body = {
             "model": config.TTS_MODEL,

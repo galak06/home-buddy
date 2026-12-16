@@ -82,6 +82,11 @@ def converse(line, sting):
         talking.release()
 
 
+def can_speak():
+    # She speaks on her own only when not in a conversation and not told to sleep
+    return not talking.locked() and not conversation.asleep.is_set()
+
+
 def respond(line, talk, sting):
     # "talk" opens a conversation; otherwise the line is just spoken
     if talk:
@@ -105,7 +110,7 @@ def check_and_speak(zone):
             time.sleep(0.3)
         doing, line = vision.ask(frames, zone["activity"], zone["box"], people if talk else 0, heads)
         print(f"{zone['name']}: doing={doing} {line}")
-        if conversation.asleep.is_set() or talking.locked():
+        if not can_speak():
             zone.retry_later(time.time())  # told to sleep, or a talk started, while the model was looking
         elif not doing:
             zone.retry_later(time.time())  # each look costs a model call, so not every dwell
@@ -122,7 +127,7 @@ def check_and_speak(zone):
 
 def door_event(kind):
     # Someone came in (greet, then talk) or went out (a quick reminder)
-    if talking.locked() or conversation.asleep.is_set():
+    if not can_speak():
         return
     event = config.DOOR[kind]
     sting = start_sting() if kind == "in" else None
@@ -132,7 +137,7 @@ def door_event(kind):
         line = said or line
     except Exception as e:
         print(f"door: model failed ({e}), using the fixed phrase")
-    if talking.locked() or conversation.asleep.is_set():
+    if not can_speak():
         return  # a talk started, or she was told to sleep, while the model was looking
     print(f"door {kind}: {line}")
     respond(line, kind == "in", sting)
@@ -146,7 +151,7 @@ def table_check():
         print(f"table: model failed ({e})")
         return
     print(f"table: dishes={dishes} {line}")
-    if dishes and line and not talking.locked() and not conversation.asleep.is_set():
+    if dishes and line and can_speak():
         speak(line)
 
 
@@ -222,7 +227,9 @@ def main():
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
     memory.prune()  # old lines go even on days nobody talks
     if config.WAKE:
-        threading.Thread(target=wake.listen, args=(talking.locked, wake_up), daemon=True).start()
+        # the listener pauses in conversations and while she speaks, so it never hears her own voice
+        busy = lambda: talking.locked() or voice.speaking()
+        threading.Thread(target=wake.listen, args=(busy, wake_up), daemon=True).start()
     print("Home buddy is watching...")
 
     while True:

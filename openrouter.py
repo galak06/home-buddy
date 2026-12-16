@@ -24,10 +24,15 @@ KEY = load_key()
 CALLS = os.path.join(os.path.dirname(__file__), "calls.csv")
 
 
+unbilled = 0.0  # cost of calls since the last balance check (spending.py adds it to the total)
+
+
 def log_call(model, usage):
     # One row per model call, so you can see exactly what costs money
+    global unbilled
     if not usage:
         return
+    unbilled += float(usage.get("cost") or 0)
     new = not os.path.exists(CALLS)
     with open(CALLS, "a", newline="") as f:
         w = csv.writer(f)

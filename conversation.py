@@ -1,5 +1,5 @@
 import base64
-import os
+import subprocess
 import threading
 import io
 import urllib.request
@@ -14,6 +14,7 @@ import profiles
 import vision
 import voice
 import openrouter
+import shopping
 
 RATE = 16000
 CHUNK = 0.1  # seconds per mic read
@@ -31,7 +32,11 @@ def system():
         "אם יש דיבור אבל לא הבנת, בקש בנחמדות שיחזרו. "
         "תמלל רק את ההקלטה הזו, לא משפטים מהשיחה הקודמת. סמן done רק אם הם נפרדים או מבקשים שתפסיק. "
         "אם מבקשים שתלכי לישון, שתשתקי או שלא תדברי עד שיקראו לך, סמן sleep ותגיד לילה טוב קצר. "
-        'ענה רק ב-JSON: {"heard": "מה שהם אמרו", "reply": "...", "done": true/false, "sleep": true/false}'
+        "טיימר: אם מבקשים טיימר, החזר timer_seconds (מספר שניות) ו-timer_label (על מה, למשל פסטה) ואשר בקצרה. "
+        "רשימת קניות: אם מבקשים להוסיף, החזר add_to_list (רשימת פריטים קצרים). אם שואלים מה ברשימה, הקרא אותה ב-reply. "
+        "אם אומרים שקנו הכל או מבקשים למחוק את הרשימה, clear_list=true. "
+        'ענה רק ב-JSON: {"heard": "מה שהם אמרו", "reply": "...", "done": true/false, "sleep": true/false, '
+        '"timer_seconds": 0, "timer_label": "", "add_to_list": [], "clear_list": false}'
     )
 
 
@@ -67,6 +72,11 @@ def speech_level(data, rate):
     return np.abs(np.fft.irfft(spectrum, len(data))).mean()
 
 
+def threshold(levels):
+    # Speech must beat both a fixed floor and the room's noise (a low percentile of recent levels)
+    return max(config.SPEECH_LEVEL, np.percentile(levels, 20) * config.SPEECH_OVER_NOISE)
+
+
 def record():
     # Wait up to LISTEN_SECONDS for speech, then stop after SILENCE_SECONDS of quiet.
     # Room noise (fridge, fan, TV) is a low percentile of all levels so far, re-judged every
@@ -75,8 +85,7 @@ def record():
     for rate, data in mic_chunks():
         chunks.append(data)
         levels.append(speech_level(data, rate))
-        threshold = max(config.SPEECH_LEVEL, np.percentile(levels, 20) * config.SPEECH_OVER_NOISE)
-        loud = [level > threshold for level in levels]
+        loud = [level > threshold(levels) for level in levels]
         heard = any(loud)
         quiet = (len(loud) - 1 - max(i for i, x in enumerate(loud) if x)) * CHUNK if heard else 0
         elapsed = len(chunks) * CHUNK
@@ -103,7 +112,7 @@ def to_wav(chunks, rate):
 
 def reply(history, audio):
     content = [
-        {"type": "text", "text": vision.now_text() + "\nהשיחה עד עכשיו:\n" + "\n".join(history)},
+        {"type": "text", "text": vision.now_text() + "\n" + shopping.prompt() + "\nהשיחה עד עכשיו:\n" + "\n".join(history)},
         {"type": "input_audio", "input_audio": {"data": base64.b64encode(audio).decode(), "format": "wav"}},
     ]
     body = {
@@ -114,6 +123,28 @@ def reply(history, audio):
         "response_format": {"type": "json_object"},
     }
     return openrouter.chat_json(body)
+
+
+def act(answer):
+    # What the model asked for besides talking: a timer, the shopping list
+    seconds = int(answer.get("timer_seconds") or 0)
+    if 0 < seconds <= 6 * 3600:
+        label = answer.get("timer_label") or ""
+        # shortcut: timers live in memory only and are lost on a restart; fine for cooking times
+        threading.Timer(seconds, ring, args=(label,)).start()
+        print(f"  (timer {seconds} s: {label})")
+    if answer.get("clear_list"):
+        shopping.clear()
+        print("  (shopping list cleared)")
+    if answer.get("add_to_list"):
+        shopping.add(answer["add_to_list"])
+        print(f"  (shopping list: {shopping.items()})")
+
+
+def ring(label):
+    # A timer ended: a bell, then say it (even asleep: they asked for it)
+    subprocess.run(["afplay", "/System/Library/Sounds/Glass.aiff"])
+    voice.speak(f"הטיימר{' ל' + label if label else ''} נגמר!")
 
 
 # Set when someone tells her to sleep: she says nothing on her own until her name is called
@@ -136,9 +167,7 @@ def talk(first_line, first_audio=None, must_hear=None):
             return
         answer = reply(history, audio)
         if not answer.get("heard", "").strip():
-            # shortcut: keeps the last unheard answer on the Mac (overwritten each time) to debug the mic; remove once it hears well
-            open(os.path.join(os.path.dirname(__file__), "last_unheard.wav"), "wb").write(audio)
-            print("  (only noise, saved last_unheard.wav)")
+            print("  (only noise)")
             return
         if turn == 0 and must_hear and not must_hear(answer["heard"]):
             print(f"  (false wake: {answer['heard']})")  # the local check heard the name, the real model did not
@@ -150,6 +179,7 @@ def talk(first_line, first_audio=None, must_hear=None):
         memory.add("בן בית", answer.get("heard"))
         print(f"  reply: {answer.get('reply')}")
         history += [f"בן בית: {answer.get('heard', '')}", f"עוזר: {answer.get('reply', '')}"]
+        act(answer)
         if answer.get("reply"):
             speak_and_wait(answer["reply"])
         if answer.get("sleep"):

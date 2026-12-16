@@ -13,7 +13,8 @@ total = 0.0  # latest known spend, refreshed by watch()
 
 
 def over_limit():
-    return total >= config.SPEND_LIMIT_USD
+    # The balance is checked every 15 min; calls since then count right away
+    return total + openrouter.unbilled >= config.SPEND_LIMIT_USD
 
 
 def record():
@@ -33,7 +34,7 @@ def watch(every_seconds=900):
     global total
     while True:
         try:
-            total = record()
+            total, openrouter.unbilled = record(), 0.0
             if over_limit():
                 print(f"Spending limit reached (${total:.2f} of ${config.SPEND_LIMIT_USD}): paid models are off")
         except Exception as e:
@@ -42,8 +43,10 @@ def watch(every_seconds=900):
 
 
 def report():
-    with open(LOG) as f:
-        rows = list(csv.DictReader(f))
+    rows = []
+    if os.path.exists(LOG):
+        with open(LOG) as f:
+            rows = list(csv.DictReader(f))
     last_per_day = {}
     for r in rows:
         last_per_day[r["time"][:10]] = float(r["total_usd"])
@@ -51,7 +54,10 @@ def report():
     for day, total in last_per_day.items():
         print(f"{day}  ${total - prev:.4f}")
         prev = total
-    print(f"total       ${prev:.4f}  (remaining ${float(rows[-1]['limit_remaining_usd']):.2f})")
+    if rows and rows[-1].get("limit_remaining_usd"):
+        print(f"total       ${prev:.4f}  (remaining ${float(rows[-1]['limit_remaining_usd']):.2f})")
+    else:
+        print(f"total       ${prev:.4f}")
     if os.path.exists(openrouter.CALLS):
         per_model = {}
         with open(openrouter.CALLS) as f:
