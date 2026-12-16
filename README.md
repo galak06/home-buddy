@@ -36,6 +36,11 @@ The first run downloads the local Whisper model for the wake word (`WAKE_MODEL`,
 
 Between conversations the Mac listens to the phone mic and checks every spoken phrase for her name with local Whisper (`mlx-whisper`); nothing is uploaded until it hears it. Then the conversation model must also hear the name (or, when the Mac heard it clearly, any real words), so noise and TV rarely wake her. "היא שרה" (the verb, "she sings") does not count. Turn it off with `WAKE = False`.
 
+## Timer and shopping list
+
+"שרה, שימי טיימר 12 דקות לפסטה": a bell and a spoken line when it ends (even asleep; timers are lost on a restart).
+"שרה, תוסיפי חלב לרשימה", "מה יש ברשימה?", "קניתי הכל": the list lives in `shopping.txt` on the Mac.
+
 ## Spending
 
 At `SPEND_LIMIT_USD` it stops calling paid models and uses the fixed phrases and the free Mac voice.
@@ -54,6 +59,8 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `conversation.py`, `voice.py`: listens and answers, sleep mode; the AI voice with the Mac `say` fallback
 - `wake.py`: wake word on the phone mic (self-check: run the file)
 - `memory.py`: what was said today, kept for 2 days
+- `table.py`: dishes left on the table after a meal (self-check: run the file)
+- `shopping.py`: the shopping list (self-check: run the file)
 - `openrouter.py`, `spending.py`: API calls, cost log and spending cap
 - `config.py`, `profiles.py`: all settings and personalities
 - `notes/`: model research and review notes
