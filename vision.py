@@ -8,6 +8,7 @@ import memory
 import profiles
 import openrouter
 
+
 def system():
     p = profiles.PROFILES[config.PROFILE]
     return (
@@ -40,6 +41,12 @@ def to_data_url(frame):
     return "data:image/jpeg;base64," + base64.b64encode(jpg.tobytes()).decode()
 
 
+def pixelate(frame, x1, y1, x2, y2):
+    area = frame[y1:y2, x1:x2]
+    small = cv2.resize(area, (max(1, (x2 - x1) // 24), max(1, (y2 - y1) // 24)))
+    frame[y1:y2, x1:x2] = cv2.resize(small, (x2 - x1, y2 - y1), interpolation=cv2.INTER_NEAREST)
+
+
 def blur_heads(frame, people):
     # Faces never leave the Mac: pixelate the top of every person box (head and shoulders)
     frame = frame.copy()
@@ -47,15 +54,11 @@ def blur_heads(frame, people):
     for x1, y1, x2, y2 in people:
         w, h = x2 - x1, y2 - y1
         a, b = int(max(0, x1 - 0.15 * w)), int(min(W, x2 + 0.15 * w))
-        c, d = int(max(0, y1 - 0.05 * h)), int(min(H, y1 + 0.3 * h))
+        c, d = int(max(0, y1 - 0.05 * h)), int(min(H, y1 + 0.35 * h))
         if b > a and d > c:
-            head = frame[c:d, a:b]
-            small = cv2.resize(head, (max(1, (b - a) // 24), max(1, (d - c) // 24)))
-            frame[c:d, a:b] = cv2.resize(small, (b - a, d - c), interpolation=cv2.INTER_NEAREST)
-    for x1, y1, x2, y2 in config.PRIVATE_AREAS:
-        area = frame[y1:y2, x1:x2]
-        small = cv2.resize(area, (max(1, (x2 - x1) // 24), max(1, (y2 - y1) // 24)))
-        frame[y1:y2, x1:x2] = cv2.resize(small, (x2 - x1, y2 - y1), interpolation=cv2.INTER_NEAREST)
+            pixelate(frame, a, c, b, d)
+    for area in config.PRIVATE_AREAS:
+        pixelate(frame, *area)
     return frame
 
 

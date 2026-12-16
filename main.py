@@ -13,6 +13,7 @@ import profiles
 import spending
 import conversation
 import door
+import memory
 import vision
 import voice
 from zone import Zone
@@ -21,16 +22,7 @@ from zone import Zone
 STALE_SECONDS = 3
 
 CLASS_NAMES = dict(COCO_CLASSES)
-
-
-def inside(point, box):
-    x, y = point
-    x1, y1, x2, y2 = box
-    return x1 <= x <= x2 and y1 <= y <= y2
-
-
-def speak_free(phrase):
-    subprocess.Popen(["say", "-v", config.VOICE, phrase])
+WINDOW = "Home buddy (q to quit)"
 
 
 def speak(phrase):
@@ -43,7 +35,7 @@ def play(zone):
     if os.path.exists(path):
         subprocess.Popen(["afplay", path])
     else:
-        speak_free(zone["phrase"])
+        voice.say(zone["phrase"], wait=False)
 
 
 latest = None
@@ -88,6 +80,14 @@ def converse(line, sting):
         talking.release()
 
 
+def respond(line, talk, sting):
+    # "talk" opens a conversation; otherwise the line is just spoken
+    if talk:
+        converse(line, sting)
+    else:
+        speak(line)
+
+
 def check_and_speak(zone):
     # Runs in a thread: a few frames ~0.3 s apart, then ask the vision model.
     talk = zone["action"] == "talk"
@@ -95,20 +95,18 @@ def check_and_speak(zone):
         if talk and talking.locked():
             return  # already in a conversation: skip, and don't pay for a look
         sting = start_sting() if talk else None
-        frames = []
+        frames, heads = [], []
         for _ in range(3):
             frames.append(latest)
+            heads += person_boxes  # every box seen while grabbing, so a moving head is covered in every frame
             time.sleep(0.3)
-        doing, line = vision.ask(frames, zone["activity"], zone["box"], people if talk else 0, person_boxes)
+        doing, line = vision.ask(frames, zone["activity"], zone["box"], people if talk else 0, heads)
         print(f"{zone['name']}: doing={doing} {line}")
         if not doing:
             zone.retry_later(time.time())  # each look costs a model call, so not every dwell
-        elif talk:
-            zone.spoke(time.time())
-            converse(line or zone["phrase"], sting)
         else:
             zone.spoke(time.time())
-            speak(line or zone["phrase"])
+            respond(line or zone["phrase"], talk, sting)
     except Exception as e:
         print(f"{zone['name']}: model check failed ({e}), using the fixed phrase")
         zone.spoke(time.time())  # keep the cooldown, or failures repeat the phrase
@@ -130,10 +128,7 @@ def door_event(kind):
     except Exception as e:
         print(f"door: model failed ({e}), using the fixed phrase")
     print(f"door {kind}: {line}")
-    if kind == "out":
-        speak(line)
-    else:
-        converse(line, sting)
+    respond(line, kind == "in", sting)
 
 
 def trigger(zone, now):
@@ -143,11 +138,36 @@ def trigger(zone, now):
         play(zone)
         zone.spoke(now)
     elif spending.over_limit():
-        speak_free(zone["phrase"])  # over the local $ cap: fixed phrase, free voice
+        voice.say(zone["phrase"], wait=False)  # over the local $ cap: fixed phrase, free voice
         zone.spoke(now)
     else:  # "talk" or "say": the vision model looks first, then talks or just speaks
         zone.checking = True
         threading.Thread(target=check_and_speak, args=(zone,), daemon=True).start()
+
+
+def detect(model, frame):
+    """(class name, foot point = bottom center, box) of everything the model finds."""
+    detections = model.predict(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), threshold=config.THRESHOLD)
+    return [
+        (CLASS_NAMES.get(int(c)), ((x1 + x2) / 2, y2), (x1, y1, x2, y2))
+        for (x1, y1, x2, y2), c in zip(detections.xyxy, detections.class_id)
+    ]
+
+
+def draw_found(view, found, watched):
+    for kind, foot, box in found:
+        if kind not in watched:
+            continue
+        x1, y1, x2, y2 = (int(v) for v in box)
+        cv2.rectangle(view, (x1, y1), (x2, y2), (255, 160, 0), 3)
+        cv2.circle(view, (int(foot[0]), int(foot[1])), 12, (0, 255, 255), -1)
+        cv2.putText(view, kind, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 160, 0), 3)
+
+
+def show(view, wait_ms=1):
+    """Show the frame at half size; True when q was pressed."""
+    cv2.imshow(WINDOW, cv2.resize(view, None, fx=0.5, fy=0.5))
+    return cv2.waitKey(wait_ms) & 0xFF == ord("q")
 
 
 def main():
@@ -155,9 +175,11 @@ def main():
     model = RFDETRBase()
     zones = [Zone(cfg) for cfg in config.ZONES]
     by_name = {z["name"]: z for z in zones}
+    watched = {kind for z in zones for kind in z.detect}
     entrance, last_door = door.Door(), 0.0
     threading.Thread(target=read_stream, daemon=True).start()
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
+    memory.prune()  # old lines go even on days nobody talks
     print("Home buddy is watching...")
 
     while True:
@@ -168,18 +190,11 @@ def main():
         if time.time() - latest_time > STALE_SECONDS:
             view = frame.copy()
             cv2.putText(view, "No signal - check the phone", (40, 90), cv2.FONT_HERSHEY_SIMPLEX, 2.5, (0, 0, 255), 6)
-            cv2.imshow("Home buddy (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
-            if cv2.waitKey(500) & 0xFF == ord("q"):
+            if show(view, 500):
                 break
             continue
 
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        detections = model.predict(rgb, threshold=config.THRESHOLD)
-        # Foot point (bottom center) of every person or animal, with its class name
-        found = [
-            (CLASS_NAMES.get(int(c)), ((x1 + x2) / 2, y2), (x1, y1, x2, y2))
-            for (x1, y1, x2, y2), c in zip(detections.xyxy, detections.class_id)
-        ]
+        found = detect(model, frame)
 
         person_boxes = [box for kind, _, box in found if kind == "person"]
         people = len(person_boxes)
@@ -189,29 +204,17 @@ def main():
             last_door = now
             by_name["people"].spoke(now)  # the door greeting replaces the kitchen opener
             if spending.over_limit():
-                speak_free(config.DOOR[event]["phrase"])
+                voice.say(config.DOOR[event]["phrase"], wait=False)
             else:
                 threading.Thread(target=door_event, args=(event,), daemon=True).start()
         view = frame.copy()
         cv2.rectangle(view, config.DOOR_BOX[:2], config.DOOR_BOX[2:], (40, 90, 160), 4)
         for zone in zones:
-            kinds = zone.get("detect", ["person"])
-            occupied = any(kind in kinds and inside(foot, zone["box"]) for kind, foot, _ in found)
-            if zone.update(occupied, now):
+            if zone.update(zone.occupied(found), now):
                 trigger(zone, now)
             zone.draw(view, now)
-
-        watched = {k for zone in config.ZONES for k in zone.get("detect", ["person"])}
-        for kind, foot, box in found:
-            if kind not in watched:
-                continue
-            x1, y1, x2, y2 = (int(v) for v in box)
-            cv2.rectangle(view, (x1, y1), (x2, y2), (255, 160, 0), 3)
-            cv2.circle(view, (int(foot[0]), int(foot[1])), 12, (0, 255, 255), -1)
-            cv2.putText(view, kind, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 160, 0), 3)
-
-        cv2.imshow("Home buddy (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
-        if cv2.waitKey(1) & 0xFF == ord("q"):
+        draw_found(view, found, watched)
+        if show(view):
             break
 
 
