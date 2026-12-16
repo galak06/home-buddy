@@ -20,7 +20,8 @@ CHUNK = 0.1  # seconds per mic read
 def system():
     p = profiles.PROFILES[config.PROFILE]
     return (
-        f"{p['persona']} אתה מדבר עם בני הבית בעברית. "
+        f"{p['persona']} קוראים לך {config.NAME}. אתה מדבר עם בני הבית בעברית. "
+        "אם קראו לך בשם, תענה למה שביקשו, ואם רק קראו לך בלי בקשה, שאל בקצרה מה הם צריכים. "
         "אתה כבר אמרת להם משהו, ועכשיו הם עונים לך בקול. תקשיב טוב למה שאמרו ותתייחס לזה ממש. "
         f"איך לענות: {p['replies']} "
         "קצר: משפט או שניים, עד 25 מילים. עברית מדוברת וטבעית של ישראלים, לא תרגום. בלי אימוג'י, בלי להעליב באמת ובלי קללות. "
@@ -85,6 +86,10 @@ def record():
             break
     if not heard:
         return None
+    return to_wav(chunks, rate)
+
+
+def to_wav(chunks, rate):
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
@@ -109,12 +114,16 @@ def reply(history, audio):
     return openrouter.chat_json(body)
 
 
-def talk(first_line):
+def talk(first_line, first_audio=None, must_hear=None):
     # Say the opening line, then go back and forth until they stop answering.
-    history = [f"עוזר: {first_line}"]
-    speak_and_wait(first_line)
-    for _ in range(config.MAX_TURNS):
-        audio = record()
+    # With first_audio (someone called her by name), answer what they said instead of opening.
+    if first_audio is None:
+        history = [f"עוזר: {first_line}"]
+        speak_and_wait(first_line)
+    else:
+        history = ["(בן בית קרא לך בשם)"]
+    for turn in range(config.MAX_TURNS):
+        audio = first_audio if turn == 0 and first_audio is not None else record()
         if audio is None:
             print("  (no answer)")
             return
@@ -123,6 +132,9 @@ def talk(first_line):
             # shortcut: keeps the last unheard answer on the Mac (overwritten each time) to debug the mic; remove once it hears well
             open(os.path.join(os.path.dirname(__file__), "last_unheard.wav"), "wb").write(audio)
             print("  (only noise, saved last_unheard.wav)")
+            return
+        if turn == 0 and must_hear and not must_hear(answer["heard"]):
+            print(f"  (false wake: {answer['heard']})")  # the local check heard the name, the real model did not
             return
         print(f"  heard: {answer.get('heard')}")
         memory.add("בן בית", answer.get("heard"))

@@ -13,6 +13,7 @@ import profiles
 import spending
 import conversation
 import door
+import wake
 import memory
 import vision
 import voice
@@ -131,6 +132,23 @@ def door_event(kind):
     respond(line, kind == "in", sting)
 
 
+def wake_up(audio):
+    # Someone said her name: take the mic now (so the listener stops) and answer in a thread
+    if not talking.acquire(blocking=False):
+        return
+    if spending.over_limit():
+        talking.release()
+        voice.say("נגמר לי התקציב, נדבר מחר", wait=False)
+        return
+
+    def run():
+        try:
+            conversation.talk(None, first_audio=audio, must_hear=wake.has_name)
+        finally:
+            talking.release()
+    threading.Thread(target=run, daemon=True).start()
+
+
 def trigger(zone, now):
     # What a zone does when it fires; its config "action" picks one of these
     if zone["action"] == "sound":
@@ -180,6 +198,8 @@ def main():
     threading.Thread(target=read_stream, daemon=True).start()
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
     memory.prune()  # old lines go even on days nobody talks
+    if config.WAKE:
+        threading.Thread(target=wake.listen, args=(talking.locked, wake_up), daemon=True).start()
     print("Home buddy is watching...")
 
     while True:

@@ -3,3 +3,4 @@ rfdetr==1.13.2
 opencv-python==5.1.0.95
 sounddevice==0.5.6
 numpy==2.4.6
+mlx-whisper==0.4.3
