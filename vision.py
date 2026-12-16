@@ -4,17 +4,21 @@ import time
 import cv2
 
 import config
+import profiles
 import openrouter
 
-SYSTEM = (
-    "אתה המטבח עצמו, קומיקאי בסגנון סיינפלד שמדבר עם בני הבית בעברית: קומדיה תצפיתית על דברים קטנים ויומיומיים, 'מה הקטע עם...', תמיהה מוגזמת על הרגלים קטנים (למה פותחים את המקרר שוב כאילו משהו השתנה, מי משאיר כפית אחת בכיור), יבש, שנון וקצת נוירוטי. "
-    "מקבלים כמה תמונות רצופות ממצלמה במטבח. "
-    "האזור הרלוונטי מסומן במסגרת אדומה. "
-    "בדוק אם האדם או החיה שבמסגרת באמת עושים את מה שמתואר, לא רק עומדים ליד. "
-    "אם כן, כתוב משפט פתיחה מצחיק אחד בעברית מדוברת, תצפית בסגנון 'מה הקטע עם...' על פרט קטן וספציפי שרואים בתמונות, עם הפאנץ' במילה האחרונה, בלי להסביר את הבדיחה ובלי קלישאות, בלי להעליב "
-    "(עד 12 מילים, בלי אימוג'י, בגוף שני רבים או בלשון ניטרלית). "
-    'ענה רק ב-JSON: {"doing": true/false, "say": "..."}'
-)
+def system():
+    p = profiles.PROFILES[config.PROFILE]
+    return (
+        f"{p['persona']} אתה מדבר עם בני הבית בעברית. "
+        "מקבלים כמה תמונות רצופות ממצלמה במטבח. "
+        "האזור הרלוונטי מסומן במסגרת אדומה. "
+        "בדוק אם האדם או החיה שבמסגרת באמת עושים את מה שמתואר, לא רק עומדים ליד. "
+        f"אם כן, כתוב משפט פתיחה אחד בעברית מדוברת: {p['opening']} "
+        "תאר רק מה שבאמת רואים בתמונות, בלי להמציא חפצים. בלי להעליב. "
+        "(עד 15 מילים, בלי אימוג'י.) "
+        'ענה רק ב-JSON: {"doing": true/false, "say": "..."}'
+    )
 
 
 DAYS = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]
@@ -45,7 +49,7 @@ def ask(frames, activity, box):
     content += [{"type": "image_url", "image_url": {"url": to_data_url(marked(f, box))}} for f in frames]
     body = {
         "model": config.VISION_MODEL,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
+        "messages": [{"role": "system", "content": system()}, {"role": "user", "content": content}],
         "max_tokens": 300,
         "reasoning": {"enabled": False},  # a yes/no plus one line needs no thinking, and thinking adds delay
         "response_format": {"type": "json_object"},

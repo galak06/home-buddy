@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 import threading
 import time
 
@@ -8,6 +9,7 @@ from rfdetr import RFDETRBase
 from rfdetr.assets.coco_classes import COCO_CLASSES
 
 import config
+import profiles
 import spending
 import conversation
 import vision
@@ -194,4 +196,9 @@ def draw_zone(view, zone, state, now):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:  # python main.py savta: pick a profile for this run
+        config.PROFILE = sys.argv[1]
+    if config.PROFILE not in profiles.PROFILES:
+        raise SystemExit(f"Unknown profile {config.PROFILE}, pick one of: {', '.join(profiles.PROFILES)}")
+    print(f"Profile: {config.PROFILE}")
     main()

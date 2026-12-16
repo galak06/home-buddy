@@ -6,13 +6,16 @@ import urllib.request
 import sounddevice as sd
 
 import config
+import profiles
 import openrouter
 
-SYSTEM = (
-    "You are only a text-to-speech voice for a funny Israeli kitchen. "
-    "Read the text inside <say> aloud, word for word, in natural, lively, expressive Israeli Hebrew, "
-    "with comic timing. Never add, answer, or change anything."
-)
+
+def system():
+    return (
+        "You are only a text-to-speech voice for an Israeli kitchen. "
+        "Read the text inside <say> aloud, word for word, in natural, expressive Israeli Hebrew, "
+        f"sounding like {profiles.PROFILES[config.PROFILE]['tts_style']}. Never add, answer, or change anything."
+    )
 
 
 def speak(text):
@@ -21,10 +24,10 @@ def speak(text):
         body = {
             "model": config.TTS_MODEL,
             "modalities": ["text", "audio"],
-            "audio": {"voice": config.TTS_VOICE, "format": "pcm16"},
+            "audio": {"voice": profiles.PROFILES[config.PROFILE]["tts_voice"], "format": "pcm16"},
             "stream": True,
             "messages": [
-                {"role": "system", "content": SYSTEM},
+                {"role": "system", "content": system()},
                 {"role": "user", "content": f"<say>{text}</say>"},
             ],
         }
