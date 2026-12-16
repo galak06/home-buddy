@@ -6,7 +6,21 @@ import time
 LOG = os.path.join(os.path.dirname(__file__), "memory.jsonl")
 
 
+KEEP_DAYS = 2
+
+
+def prune():
+    # Keep only the last KEEP_DAYS days on disk
+    if not os.path.exists(LOG):
+        return
+    cutoff = time.time() - KEEP_DAYS * 86400
+    keep = [line for line in open(LOG) if line.strip() and json.loads(line)["t"] >= cutoff]
+    with open(LOG, "w") as f:
+        f.writelines(keep)
+
+
 def add(who, text):
+    prune()
     if text:
         with open(LOG, "a") as f:
             f.write(json.dumps({"t": time.time(), "who": who, "text": text}, ensure_ascii=False) + "\n")
