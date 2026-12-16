@@ -4,8 +4,6 @@ import os
 import time
 
 LOG = os.path.join(os.path.dirname(__file__), "memory.jsonl")
-
-
 KEEP_DAYS = 2
 
 

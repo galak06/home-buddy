@@ -18,6 +18,15 @@ def system():
     )
 
 
+def say(text, wait=True):
+    # The free macOS voice: the fallback, and the only voice once over the spending cap
+    cmd = ["say", "-v", config.VOICE, text]
+    if wait:
+        subprocess.run(cmd)
+    else:
+        subprocess.Popen(cmd)
+
+
 def speak(text):
     # Streams the AI voice to the speakers as it arrives; falls back to macOS say.
     try:
@@ -48,4 +57,4 @@ def speak(text):
                     out.write(base64.b64decode(audio["data"]))
     except Exception as e:
         print(f"  AI voice failed ({e}), using say")
-        subprocess.run(["say", "-v", config.VOICE, text])
+        say(text)

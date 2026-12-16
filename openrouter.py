@@ -12,9 +12,11 @@ def load_key():
     if key:
         return key
     path = os.path.join(os.path.dirname(__file__), ".env")
-    for line in open(path):
-        if line.startswith("HOME_BUDDY_OPENROUTER_KEY="):
-            return line.split("=", 1)[1].strip().strip('"')
+    if os.path.exists(path):
+        with open(path) as f:
+            for line in f:
+                if line.startswith("HOME_BUDDY_OPENROUTER_KEY="):
+                    return line.split("=", 1)[1].strip().strip('"')
     raise SystemExit("HOME_BUDDY_OPENROUTER_KEY missing from .env")
 
 

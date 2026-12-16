@@ -30,8 +30,8 @@ def record():
 
 
 def watch(every_seconds=900):
+    global total
     while True:
-        global total
         try:
             total = record()
             if over_limit():

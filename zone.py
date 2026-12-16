@@ -6,6 +6,12 @@ import config
 EMPTY_GRACE_SECONDS = 2  # one missed detection doesn't restart the dwell timer
 
 
+def inside(point, box):
+    x, y = point
+    x1, y1, x2, y2 = box
+    return x1 <= x <= x2 and y1 <= y <= y2
+
+
 class Zone:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -21,6 +27,14 @@ class Zone:
 
     def get(self, key, default=None):
         return self.cfg.get(key, default)
+
+    @property
+    def detect(self):  # COCO class names this zone watches
+        return self.cfg.get("detect", ["person"])
+
+    def occupied(self, found):
+        """found: (kind, foot point, box) per detection."""
+        return any(kind in self.detect and inside(foot, self["box"]) for kind, foot, _ in found)
 
     def update(self, occupied, now):
         """True when the zone should fire now: someone stayed `dwell` seconds, not cooling down, not busy."""
@@ -77,4 +91,6 @@ if __name__ == "__main__":
     assert fired == [T + 2, T + 22, T + 42], fired
     z = Zone({"name": "t", "box": (0, 0, 1, 1), "dwell": 2, "cooldown": 10}); z.spoke(T)
     assert [t for t in range(T, T + 15) if z.update(True, t)] == [T + 10]  # lingering through a cooldown fires after it
+    z = Zone({"name": "t", "box": (0, 0, 10, 10), "detect": ["dog"]})
+    assert z.occupied([("dog", (5, 5), None)]) and not z.occupied([("person", (5, 5), None), ("dog", (50, 5), None)])
     print("zone self-check ok")

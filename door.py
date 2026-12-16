@@ -1,5 +1,6 @@
 """Tell entering from leaving at the brown door, from where people appear and disappear."""
 import config
+from zone import inside
 
 GRACE = 1.0   # seconds a person may be missed in the door before it counts as empty
 RECENT = 1.5  # seconds: "was just near the door inside the kitchen"
@@ -19,8 +20,7 @@ class Door:
 
     def update(self, feet, now):
         """feet: (x, y) foot points of people. Returns "in", "out" or None."""
-        x1, y1, x2, y2 = self.box
-        in_door = any(x1 <= x <= x2 and y1 <= y <= y2 for x, y in feet)
+        in_door = any(inside(foot, self.box) for foot in feet)
         if any(self.near(x, y) for x, y in feet):
             self.last_near = now
         if in_door:
