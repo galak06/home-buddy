@@ -38,7 +38,7 @@ button.x{background:none;color:#f88;padding:0 8px}.state{font-size:18px;font-wei
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 </style></head><body>
 <header><h1>שרה</h1><span id="models"></span></header>
-<main><div><img src="/stream" alt="camera" onerror="setTimeout(() => this.src = '/stream?' + Date.now(), 2000)">
+<main><div><img id="cam" alt="camera">
 <div class="box"><div class="controls"><span class="state" id="state"></span>
 <button onclick="post('/sleep')">לישון</button><button onclick="post('/wake')">להעיר</button>
 <select id="profile" onchange="post('/profile?name='+this.value)"></select></div>
@@ -65,6 +65,11 @@ async function tick(){
   $('calls').innerHTML = d.calls.map(c => `<tr><td>${c.time}</td><td>${c.model}</td><td>$${c.cost}</td></tr>`).join('');
 }
 tick(); setInterval(tick, 2000);
+// one still at a time instead of an MJPEG stream: some browsers freeze a long stream, this keeps going after restarts too
+const cam = document.getElementById('cam');
+function next(){ const n = new Image(); n.onload = () => { cam.src = n.src; setTimeout(next, 250); };
+  n.onerror = () => setTimeout(next, 2000); n.src = '/frame.jpg?' + Date.now(); }
+next();
 </script></body></html>"""
 
 
@@ -133,7 +138,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send(PAGE.encode(), "text/html; charset=utf-8")
         elif self.path == "/data.json":
             self.send(json.dumps(data(), ensure_ascii=False).encode(), "application/json")
-        elif self.path.split("?")[0] == "/stream":  # ?n lets the page reconnect after she restarts
+        elif self.path.split("?")[0] == "/frame.jpg":
+            if frame is None:
+                return self.send_error(503)
+            ok, jpg = cv2.imencode(".jpg", cv2.resize(frame, None, fx=0.5, fy=0.5), [cv2.IMWRITE_JPEG_QUALITY, 75])
+            self.send(jpg.tobytes(), "image/jpeg")
+        elif self.path == "/stream":
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=f")
             self.end_headers()
@@ -170,5 +180,6 @@ if __name__ == "__main__":
     post("/wake"); assert "מקשיבה" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
     post("/profile?name=savta"); assert config.PROFILE == "savta"
     assert b"image/jpeg" in urllib.request.urlopen(base + "/stream").read(200)
+    assert urllib.request.urlopen(base + "/frame.jpg?1").read(3) == b"\xff\xd8\xff"
     s.shutdown()
     print("portal self-check ok")
