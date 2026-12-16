@@ -2,6 +2,8 @@
 
 A phone camera watches the kitchen. When someone stays in a zone, a vision model checks what they are really doing and says a funny Hebrew line, then talks with them. It greets people coming in through the brown door and reminds people leaving. Faces and the fridge photos are pixelated on the Mac before any picture is uploaded.
 
+Her name is **שרה** (`config.NAME`). Say it any time ("שרה, מה השעה?") and she answers. Tell her "שרה, לכי לישון" and she stays silent (no lines, door greetings or animal sounds) until her name is called again; the camera keeps watching. A restart wakes her.
+
 ## Setup
 
 1. Android phone: install **IP Webcam**, start the server, and put its address in `config.py` (`CAMERA_URL`, `PHONE_AUDIO_URL`).
@@ -28,6 +30,12 @@ A phone camera watches the kitchen. When someone stays in a zone, a vision model
 
 Profiles are in `profiles.py` (seinfeld, savta, sports, butler, coach, ...). Press `q` in the window to quit.
 
+The first run downloads the local Whisper model for the wake word (`WAKE_MODEL`, about 0.5 GB).
+
+## Wake word
+
+Between conversations the Mac listens to the phone mic and checks every spoken phrase for her name with local Whisper (`mlx-whisper`); nothing is uploaded until it hears it. Then the conversation model must also hear the name (or, when the Mac heard it clearly, any real words), so noise and TV rarely wake her. "היא שרה" (the verb, "she sings") does not count. Turn it off with `WAKE = False`.
+
 ## Spending
 
 At `SPEND_LIMIT_USD` it stops calling paid models and uses the fixed phrases and the free Mac voice.
@@ -43,7 +51,8 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `main.py`: camera loop, detection, zones, door, what to say
 - `zone.py`, `door.py`: when a zone fires; entering or leaving (self-checks: run the file)
 - `vision.py`: pixelates faces, asks the vision model what is happening
-- `conversation.py`, `voice.py`: listens and answers; the AI voice with the Mac `say` fallback
+- `conversation.py`, `voice.py`: listens and answers, sleep mode; the AI voice with the Mac `say` fallback
+- `wake.py`: wake word on the phone mic (self-check: run the file)
 - `memory.py`: what was said today, kept for 2 days
 - `openrouter.py`, `spending.py`: API calls, cost log and spending cap
 - `config.py`, `profiles.py`: all settings and personalities
