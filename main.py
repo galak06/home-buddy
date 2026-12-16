@@ -93,8 +93,9 @@ def check_and_speak(zone):
     # Runs in a thread: a few frames ~0.3 s apart, then ask the vision model.
     talk = zone["action"] == "talk"
     try:
-        if talk and talking.locked():
-            return  # already in a conversation: skip, and don't pay for a look
+        if talking.locked():
+            zone.retry_later(time.time())  # in a conversation: try again later, and don't pay for a look
+            return
         sting = start_sting() if talk else None
         frames, heads = [], []
         for _ in range(3):
@@ -103,7 +104,9 @@ def check_and_speak(zone):
             time.sleep(0.3)
         doing, line = vision.ask(frames, zone["activity"], zone["box"], people if talk else 0, heads)
         print(f"{zone['name']}: doing={doing} {line}")
-        if not doing:
+        if conversation.asleep.is_set() or talking.locked():
+            zone.retry_later(time.time())  # told to sleep, or a talk started, while the model was looking
+        elif not doing:
             zone.retry_later(time.time())  # each look costs a model call, so not every dwell
         else:
             zone.spoke(time.time())
@@ -118,7 +121,7 @@ def check_and_speak(zone):
 
 def door_event(kind):
     # Someone came in (greet, then talk) or went out (a quick reminder)
-    if kind == "in" and talking.locked():
+    if talking.locked() or conversation.asleep.is_set():
         return
     event = config.DOOR[kind]
     sting = start_sting() if kind == "in" else None
@@ -128,6 +131,8 @@ def door_event(kind):
         line = said or line
     except Exception as e:
         print(f"door: model failed ({e}), using the fixed phrase")
+    if talking.locked() or conversation.asleep.is_set():
+        return  # a talk started, or she was told to sleep, while the model was looking
     print(f"door {kind}: {line}")
     respond(line, kind == "in", sting)
 
@@ -152,7 +157,8 @@ def wake_up(audio):
 def trigger(zone, now):
     # What a zone does when it fires; its config "action" picks one of these
     if conversation.asleep.is_set():
-        return  # told to sleep: silent until someone calls her name
+        zone.retry_later(now)  # told to sleep: silent until someone calls her name, then fires again
+        return
     if zone["action"] == "sound":
         print(f"{zone['name']}: playing {zone['sound']}")
         play(zone)

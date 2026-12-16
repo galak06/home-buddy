@@ -11,9 +11,13 @@ MAX_SEGMENT = 6.0  # seconds: longer sounds (TV) are cut and checked in pieces
 END_QUIET = 0.6    # seconds of quiet that end a spoken phrase
 
 
+SINGERS = {"היא", "הוא", "אני", "את", "אתה", "הם", "הן"}  # "היא שרה" = "she sings", not her name
+
+
 def has_name(text):
-    # Her name in the first three words ("שרה, ...", "היי שרה ...")
-    return any(w in config.WAKE_WORDS for w in re.findall(r"[א-ת]+", text)[:3])
+    # Her name in the first three words ("שרה, ...", "היי שרה ..."), not the verb after a pronoun
+    words = re.findall(r"[א-ת]+", text)[:3]
+    return any(w in config.WAKE_WORDS and (i == 0 or words[i - 1].removeprefix("ו") not in SINGERS) for i, w in enumerate(words))
 
 
 def to_16k(chunks, rate):
@@ -47,8 +51,14 @@ def phrases(busy):
 
 
 def listen(busy, on_wake):
-    import mlx_whisper  # loaded here: heavy, and only this thread needs it
-    mlx_whisper.transcribe(np.zeros(16000, np.float32), path_or_hf_repo=config.WAKE_MODEL, language="he")  # warm up
+    while True:
+        try:
+            import mlx_whisper  # loaded here: heavy, and only this thread needs it
+            mlx_whisper.transcribe(np.zeros(16000, np.float32), path_or_hf_repo=config.WAKE_MODEL, language="he")  # warm up
+            break
+        except Exception as e:
+            print(f"wake: model failed to load ({e}), retrying in 30 s")
+            time.sleep(30)
     print(f"wake: listening for {config.NAME}")
     while True:
         if busy():
@@ -68,5 +78,5 @@ def listen(busy, on_wake):
 
 if __name__ == "__main__":
     assert has_name(" שרה, מה שע?") and has_name("שרה איפה משקפיים") and has_name("היי סרה")
-    assert not has_name("השר אמר היום") and not has_name("שרון הגיע") and not has_name("מה נשמע היום בחדשות")
+    assert not has_name("היא שרה בבית") and not has_name("ואני שרה שיר") and not has_name("השר אמר היום") and not has_name("שרון הגיע") and not has_name("מה נשמע היום בחדשות")
     print("wake self-check ok")
