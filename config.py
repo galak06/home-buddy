@@ -28,6 +28,8 @@ SPEECH_OVER_NOISE = 3.0  # talking = this many times louder than the room noise;
 
 # Don't speak again in the same zone for this long (also caps model calls)
 COOLDOWN_SECONDS = 60
+# Morning hours (from, to): she gives warm compliments and positive lines instead of teasing
+MORNING = (5, 12)
 # Her name: say it any time to start a conversation. Checked on the Mac by local Whisper, nothing is sent until she hears it
 NAME = "שרה"
 WAKE_WORDS = {"שרה", "סרה", "שרא", "סארה"}  # how Whisper may write her name

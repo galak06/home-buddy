@@ -32,7 +32,10 @@ def now_text():
     now = time.localtime()
     h = now.tm_hour
     part = "לילה" if h < 5 else "בוקר" if h < 12 else "צהריים" if h < 16 else "אחר הצהריים" if h < 18 else "ערב" if h < 22 else "לילה"
-    return f"עכשיו יום {DAYS[now.tm_wday]}, השעה {h:02d}:{now.tm_min:02d} ({part}). התאם את מה שאתה אומר לשעה וליום."
+    text = f"עכשיו יום {DAYS[now.tm_wday]}, השעה {h:02d}:{now.tm_min:02d} ({part}). התאם את מה שאתה אומר לשעה וליום."
+    if config.MORNING[0] <= h < config.MORNING[1]:
+        text += " בוקר: בלי עקיצות. תן מחמאה כנה או משפט חיובי ומעודד שפותח את היום טוב, עדיין בסגנון שלך."
+    return text
 
 
 def to_data_url(frame):
