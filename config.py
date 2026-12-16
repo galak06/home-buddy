@@ -28,6 +28,8 @@ SPEECH_OVER_NOISE = 2.0  # talking = this many times louder than the room noise;
 
 # Don't speak again in the same zone for this long (also caps model calls)
 COOLDOWN_SECONDS = 60
+# The profile's short sound before it talks (sounds/stings); off by Gil's choice
+STING = False
 # Always pixelated before upload: the family photos on the fridge door (x1, y1, x2, y2)
 PRIVATE_AREAS = [(1150, 540, 1400, 1080)]
 # When the model says no one is really doing anything, wait this long before asking it again

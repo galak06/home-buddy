@@ -65,7 +65,7 @@ def read_stream():
 def start_sting():
     # The profile's sound (a sitcom bass riff...), started right away so there is no silence while the AI looks
     path = os.path.join(os.path.dirname(__file__), "sounds", "stings", f"{config.PROFILE}.wav")
-    return subprocess.Popen(["afplay", path]) if os.path.exists(path) else None
+    return subprocess.Popen(["afplay", path]) if config.STING and os.path.exists(path) else None
 
 
 def converse(line, sting):
