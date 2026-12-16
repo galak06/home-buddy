@@ -41,6 +41,10 @@ Between conversations the Mac listens to the phone mic and checks every spoken p
 "שרה, שימי טיימר 12 דקות לפסטה": a bell and a spoken line when it ends (even asleep; timers are lost on a restart).
 "שרה, תוסיפי חלב לרשימה", "מה יש ברשימה?", "קניתי הכל": the list lives in `shopping.txt` on the Mac.
 
+## Portal
+
+While she runs, http://127.0.0.1:8765 shows the live camera (with the zone boxes), the models in use, the spend, every line she said and heard (2 days) and every model call with its cost. Local to the Mac only: faces are not blurred on this page.
+
 ## Spending
 
 At `SPEND_LIMIT_USD` it stops calling paid models and uses the fixed phrases and the free Mac voice.
@@ -61,6 +65,7 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `memory.py`: what was said today, kept for 2 days
 - `table.py`: dishes left on the table after a meal (self-check: run the file)
 - `shopping.py`: the shopping list (self-check: run the file)
+- `portal.py`: the web page (self-check: run the file)
 - `openrouter.py`, `spending.py`: API calls, cost log and spending cap
 - `config.py`, `profiles.py`: all settings and personalities
 - `notes/`: model research and review notes

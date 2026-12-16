@@ -16,6 +16,7 @@ import door
 import table
 import wake
 import memory
+import portal
 import vision
 import voice
 from zone import Zone
@@ -28,6 +29,7 @@ WINDOW = "Home buddy (q to quit)"
 
 
 def speak(phrase):
+    memory.add("עוזר", phrase)  # one-off lines (door, table) show on the portal and count as said today
     threading.Thread(target=voice.speak, args=(phrase,), daemon=True).start()
 
 
@@ -226,6 +228,7 @@ def main():
     threading.Thread(target=read_stream, daemon=True).start()
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
     memory.prune()  # old lines go even on days nobody talks
+    portal.start()
     if config.WAKE:
         # the listener pauses in conversations and while she speaks, so it never hears her own voice
         busy = lambda: talking.locked() or voice.speaking()
@@ -268,6 +271,7 @@ def main():
                 trigger(zone, now)
             zone.draw(view, now)
         draw_found(view, found, watched)
+        portal.frame = view
         if show(view):
             break
 
