@@ -1,14 +1,10 @@
 import base64
-import json
 import time
-import os
-import urllib.request
 
 import cv2
 
 import config
-
-URL = "https://openrouter.ai/api/v1/chat/completions"
+import openrouter
 
 SYSTEM = (
     "אתה המטבח עצמו, קומיקאי בסגנון סיינפלד שמדבר עם בני הבית בעברית: קומדיה תצפיתית על דברים קטנים ויומיומיים, 'מה הקטע עם...', תמיהה מוגזמת על הרגלים קטנים (למה פותחים את המקרר שוב כאילו משהו השתנה, מי משאיר כפית אחת בכיור), יבש, שנון וקצת נוירוטי. "
@@ -30,20 +26,6 @@ def now_text():
     h = now.tm_hour
     part = "לילה" if h < 5 else "בוקר" if h < 12 else "צהריים" if h < 16 else "אחר הצהריים" if h < 18 else "ערב" if h < 22 else "לילה"
     return f"עכשיו יום {DAYS[now.tm_wday]}, השעה {h:02d}:{now.tm_min:02d} ({part}). התאם את מה שאתה אומר לשעה וליום."
-
-
-def load_key():
-    key = os.environ.get("KITCHEN_OPENROUTER_KEY")
-    if key:
-        return key
-    path = os.path.join(os.path.dirname(__file__), ".env")
-    for line in open(path):
-        if line.startswith("KITCHEN_OPENROUTER_KEY="):
-            return line.split("=", 1)[1].strip().strip('"')
-    raise SystemExit("KITCHEN_OPENROUTER_KEY missing from .env")
-
-
-KEY = load_key()
 
 
 def to_data_url(frame):
@@ -68,14 +50,5 @@ def ask(frames, activity, box):
         "reasoning": {"enabled": False},  # a yes/no plus one line needs no thinking, and thinking adds delay
         "response_format": {"type": "json_object"},
     }
-    req = urllib.request.Request(
-        URL,
-        data=json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        text = json.load(resp)["choices"][0]["message"]["content"]
-    # Models sometimes wrap JSON in ```json fences
-    text = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
-    answer = json.loads(text)
+    answer = openrouter.chat_json(body)
     return bool(answer.get("doing")), answer.get("say", "")

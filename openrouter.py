@@ -1,0 +1,33 @@
+import json
+import os
+import urllib.request
+
+URL = "https://openrouter.ai/api/v1/chat/completions"
+
+
+def load_key():
+    key = os.environ.get("KITCHEN_OPENROUTER_KEY")
+    if key:
+        return key
+    path = os.path.join(os.path.dirname(__file__), ".env")
+    for line in open(path):
+        if line.startswith("KITCHEN_OPENROUTER_KEY="):
+            return line.split("=", 1)[1].strip().strip('"')
+    raise SystemExit("KITCHEN_OPENROUTER_KEY missing from .env")
+
+
+KEY = load_key()
+
+
+def request(body=None, url=URL):
+    data = None if body is None else json.dumps(body).encode()
+    return urllib.request.Request(url, data=data, headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"})
+
+
+def chat_json(body, timeout=20):
+    # One chat call whose answer is a JSON object
+    with urllib.request.urlopen(request(body), timeout=timeout) as resp:
+        text = json.load(resp)["choices"][0]["message"]["content"] or "{}"
+    # Models sometimes wrap JSON in ```json fences
+    text = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
+    return json.loads(text)

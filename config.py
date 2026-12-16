@@ -18,7 +18,7 @@ VISION_MODEL = "anthropic/claude-haiku-5.5"
 TALK_MODEL = "google/gemini-3.8-flash"  # hears the audio and writes the reply; picked in an A/B for funnier lines
 MAX_TURNS = 10  # answers per conversation; it ends sooner if they stop answering or say goodbye
 LISTEN_SECONDS = 8  # how long to wait for someone to start talking
-SILENCE_SECONDS = 1.2  # quiet that ends their answer
+SILENCE_SECONDS = 0.8  # quiet that ends their answer
 MAX_ANSWER_SECONDS = 12
 MIC = "phone"  # "phone" = IP Webcam mic in the kitchen, "mac" = the Mac's built-in mic
 PHONE_AUDIO_URL = "http://192.168.1.218:8080/audio.wav"
@@ -28,31 +28,34 @@ SPEECH_OVER_NOISE = 2.0  # talking = this many times louder than the room noise;
 # Don't speak again in the same zone for this long (also caps model calls)
 COOLDOWN_SECONDS = 60
 
-# detect: what to look for (COCO names, default ["person"]); talk: False = speak only, no listening
+# detect: what to look for (COCO names, default ["person"])
+# action: "talk" = model line, then a conversation; "say" = model line only; "sound" = play the sound file
 # box: floor area (x1, y1, x2, y2), drawn with pick_zones.py
 # activity: what the model must see before speaking; phrase: fallback if the model fails
 ZONES = [
     # Anyone in the kitchen: the model sees what they are doing and starts a conversation
     {
         "name": "people",
+        "action": "talk",
         "box": (0, 0, 1920, 1080),
-        "dwell": 3,
+        "dwell": 2,
         "cooldown": 30,
         "activity": "יש אדם במטבח (כל פעולה נחשבת). פנה אליו בחום ובהומור לפי מה שהוא עושה עכשיו, ואפשר לשאול שאלה קצרה",
         "phrase": "היי, מה קורה במטבח?",
     },
     {
         "name": "pets",
+        "action": "say",
         "detect": ["bird"],
         "box": (0, 0, 1920, 1080),  # anywhere in the kitchen
         "dwell": 3,
         "cooldown": 600,  # once every 10 minutes at most
-        "talk": False,
         "activity": "ציפור נמצאת במטבח. פנה אליה ישירות בחיבה ובהומור, לפי מה שהיא עושה",
         "phrase": "שלום חמוד",
     },
     {
         "name": "dog",
+        "action": "sound",
         "detect": ["dog"],
         "box": (0, 0, 1920, 1080),
         "dwell": 1,
@@ -62,6 +65,7 @@ ZONES = [
     },
     {
         "name": "cat",
+        "action": "sound",
         "detect": ["cat"],
         "box": (0, 0, 1920, 1080),
         "dwell": 1,

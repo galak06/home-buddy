@@ -1,7 +1,5 @@
 import base64
 import io
-import json
-import subprocess
 import urllib.request
 import wave
 
@@ -11,7 +9,7 @@ import sounddevice as sd
 import config
 import vision
 import voice
-from vision import KEY, URL
+import openrouter
 
 RATE = 16000
 CHUNK = 0.1  # seconds per mic read
@@ -98,15 +96,7 @@ def reply(history, audio):
         "reasoning": {"effort": "low"},
         "response_format": {"type": "json_object"},
     }
-    req = urllib.request.Request(
-        URL,
-        data=json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        text = json.load(resp)["choices"][0]["message"]["content"] or "{}"
-    text = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
-    return json.loads(text)
+    return openrouter.chat_json(body)
 
 
 def talk(first_line):

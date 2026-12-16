@@ -6,7 +6,7 @@ import time
 import urllib.request
 
 import config
-from vision import KEY
+import openrouter
 
 LOG = os.path.join(os.path.dirname(__file__), "spending.csv")
 total = 0.0  # latest known spend, refreshed by watch()
@@ -18,7 +18,7 @@ def over_limit():
 
 def record():
     # Total spend of the kitchen key, straight from OpenRouter (all models, all calls)
-    req = urllib.request.Request("https://openrouter.ai/api/v1/key", headers={"Authorization": f"Bearer {KEY}"})
+    req = openrouter.request(url="https://openrouter.ai/api/v1/key")
     data = json.load(urllib.request.urlopen(req, timeout=15))["data"]
     new = not os.path.exists(LOG)
     with open(LOG, "a", newline="") as f:

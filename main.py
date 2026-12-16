@@ -16,6 +16,8 @@ import voice
 # A zone counts as empty only after no one was seen in it for this long,
 # so one missed detection doesn't restart the dwell timer.
 EMPTY_GRACE_SECONDS = 2
+# No new frame for this long = the phone dropped: show No signal and stop detecting
+STALE_SECONDS = 3
 
 CLASS_NAMES = dict(COCO_CLASSES)
 
@@ -64,18 +66,20 @@ def play(zone):
 
 
 latest = None
+latest_time = 0.0
 talking = threading.Lock()
 
 
 def read_stream():
     # Keep only the newest frame: the model is slower than the camera, and
     # reading frames in order would fall further and further behind.
-    global latest
+    global latest, latest_time
     cap = cv2.VideoCapture(config.CAMERA_URL)
     while True:
         ok, frame = cap.read()
         if ok:
             latest = frame
+            latest_time = time.time()
         else:
             print("Stream lost, reconnecting...")
             cap.release()
@@ -89,12 +93,12 @@ def check_and_speak(zone, state):
         frames = []
         for _ in range(3):
             frames.append(latest)
-            time.sleep(0.5)
+            time.sleep(0.3)
         doing, line = vision.ask(frames, zone["activity"], zone["box"])
         print(f"{zone['name']}: doing={doing} {line}")
         if doing:
             state["last_spoken"] = time.time()
-            if zone.get("talk", True):
+            if zone["action"] == "talk":
                 with talking:  # one conversation at a time
                     conversation.talk(line or zone["phrase"])
             else:
@@ -110,6 +114,20 @@ def check_and_speak(zone, state):
         state["checking"] = False
 
 
+def trigger(zone, state, now):
+    # What a zone does when it fires; its config "action" picks one of these
+    if zone["action"] == "sound":
+        print(f"{zone['name']}: playing {zone['sound']}")
+        play(zone)
+        state["last_spoken"] = now
+    elif spending.over_limit():
+        speak_free(zone["phrase"])  # over the local $ cap: fixed phrase, free voice
+        state["last_spoken"] = now
+    else:  # "talk" or "say": the vision model looks first, then talks or just speaks
+        state["checking"] = True
+        threading.Thread(target=check_and_speak, args=(zone, state), daemon=True).start()
+
+
 def main():
     model = RFDETRBase()
     states = {zone["name"]: new_state() for zone in config.ZONES}
@@ -121,6 +139,13 @@ def main():
         frame = latest
         if frame is None:
             time.sleep(0.1)
+            continue
+        if time.time() - latest_time > STALE_SECONDS:
+            view = frame.copy()
+            cv2.putText(view, "No signal - check the phone", (40, 90), cv2.FONT_HERSHEY_SIMPLEX, 2.5, (0, 0, 255), 6)
+            cv2.imshow("Kitchen counter (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
+            if cv2.waitKey(500) & 0xFF == ord("q"):
+                break
             continue
 
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -140,17 +165,7 @@ def main():
             # Cooldown caps model calls and chatter when someone lingers or comes and goes
             cooling = now - state["last_spoken"] < zone.get("cooldown", config.COOLDOWN_SECONDS)
             if update_zone(state, occupied, now, zone["dwell"]) and not state["checking"] and not cooling:
-                if "sound" in zone:
-                    print(f"{zone['name']}: playing {zone['sound']}")
-                    play(zone)
-                    state["last_spoken"] = now
-                    continue
-                if spending.over_limit():
-                    speak_free(zone["phrase"])  # over the local $ cap: fixed phrase, free voice
-                    state["last_spoken"] = now
-                    continue
-                state["checking"] = True
-                threading.Thread(target=check_and_speak, args=(zone, state), daemon=True).start()
+                trigger(zone, state, now)
             draw_zone(view, zone, states[zone["name"]], now)
 
         watched = {k for zone in config.ZONES for k in zone.get("detect", ["person"])}

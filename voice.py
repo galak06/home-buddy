@@ -6,7 +6,7 @@ import urllib.request
 import sounddevice as sd
 
 import config
-from vision import KEY, URL
+import openrouter
 
 SYSTEM = (
     "You are only a text-to-speech voice for a funny Israeli kitchen. "
@@ -28,12 +28,7 @@ def speak(text):
                 {"role": "user", "content": f"<say>{text}</say>"},
             ],
         }
-        req = urllib.request.Request(
-            URL,
-            data=json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=30) as resp, sd.RawOutputStream(
+        with urllib.request.urlopen(openrouter.request(body), timeout=30) as resp, sd.RawOutputStream(
             samplerate=24000, channels=1, dtype="int16"
         ) as out:
             for line in resp:
