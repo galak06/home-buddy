@@ -12,7 +12,7 @@ END_QUIET = 0.6    # seconds of quiet that end a spoken phrase
 
 
 def has_name(text):
-    # The name in the first three words ("שיפרא, ...", "היי שיפרא ...")
+    # Her name in the first three words ("שרה, ...", "היי שרה ...")
     return any(w in config.WAKE_WORDS for w in re.findall(r"[א-ת]+", text)[:3])
 
 
