@@ -66,11 +66,14 @@ def listen(busy, on_wake):
             continue
         try:
             for chunks, rate in phrases(busy):
-                text = mlx_whisper.transcribe(to_16k(chunks, rate), path_or_hf_repo=config.WAKE_MODEL, language="he",
+                audio = to_16k(chunks, rate)
+                text = mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he",
                                                initial_prompt=config.NAME)["text"]  # the hint makes it spell her name right
                 if has_name(text):
-                    print(f"wake: {text.strip()}")
-                    on_wake(conversation.to_wav(chunks, rate))
+                    # the hint also invents her name in noise; heard again without it = surely said
+                    sure = has_name(mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he")["text"])
+                    print(f"wake: {text.strip()}{' (sure)' if sure else ''}")
+                    on_wake(conversation.to_wav(chunks, rate), sure)
         except Exception as e:
             print(f"wake: mic lost ({e}), retrying")
             time.sleep(2)

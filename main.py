@@ -137,7 +137,7 @@ def door_event(kind):
     respond(line, kind == "in", sting)
 
 
-def wake_up(audio):
+def wake_up(audio, sure=False):
     # Someone said her name: take the mic now (so the listener stops) and answer in a thread
     if not talking.acquire(blocking=False):
         return
@@ -148,7 +148,8 @@ def wake_up(audio):
 
     def run():
         try:
-            conversation.talk(None, first_audio=audio, must_hear=wake.has_name)
+            # the talk model often drops the name from its transcript: when the Mac heard it for sure, any real words will do
+            conversation.talk(None, first_audio=audio, must_hear=lambda heard: wake.has_name(heard) or (sure and heard.strip()))
         finally:
             talking.release()
     threading.Thread(target=run, daemon=True).start()
