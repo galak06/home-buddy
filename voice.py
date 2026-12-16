@@ -10,6 +10,7 @@ import sounddevice as sd
 import config
 import profiles
 import openrouter
+import spending
 
 
 def system():
@@ -50,6 +51,8 @@ def say(text, wait=True):
 
 def speak(text):
     # Streams the AI voice to the speakers as it arrives; falls back to macOS say.
+    if spending.over_limit():
+        return say(text)  # over the cap: the free voice, also for timers and wake replies
     _speaking(1)
     try:
         _speak(text)
@@ -72,6 +75,7 @@ def _speak(text):
                 {"role": "user", "content": f"<say>{text}</say>"},
             ],
         }
+        usage = None
         with urllib.request.urlopen(openrouter.request(body), timeout=30) as resp, sd.RawOutputStream(
             samplerate=24000, channels=1, dtype="int16"
         ) as out:
@@ -80,11 +84,12 @@ def _speak(text):
                 if not line.startswith("data:") or line.endswith("[DONE]"):
                     continue
                 chunk = json.loads(line[5:])
-                openrouter.log_call(config.TTS_MODEL, chunk.get("usage"))  # only the last chunk has usage
+                usage = chunk.get("usage") or usage
                 choices = chunk.get("choices") or [{}]
                 audio = choices[0].get("delta", {}).get("audio") or {}
                 if audio.get("data"):
                     out.write(base64.b64decode(audio["data"]))
+        openrouter.log_call(config.TTS_MODEL, usage)  # once per line, so a repeated usage chunk can't count twice
     except Exception as e:
         print(f"  AI voice failed ({e}), using say")
         say(text)

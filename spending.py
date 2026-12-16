@@ -34,7 +34,9 @@ def watch(every_seconds=900):
     global total
     while True:
         try:
-            total, openrouter.unbilled = record(), 0.0
+            before = openrouter.unbilled
+            total = record()
+            openrouter.unbilled -= before  # calls that ended during the check stay counted
             if over_limit():
                 print(f"Spending limit reached (${total:.2f} of ${config.SPEND_LIMIT_USD}): paid models are off")
         except Exception as e:
