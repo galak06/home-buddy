@@ -1,3 +1,5 @@
-rfdetr
-opencv-python
-sounddevice
+# Pinned to the versions that work on the M2 Mac (Python 3.11)
+rfdetr==1.13.2
+opencv-python==5.1.0.95
+sounddevice==0.5.6
+numpy==2.4.6
