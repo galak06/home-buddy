@@ -37,6 +37,17 @@ RECHECK_SECONDS = 20
 # action: "talk" = model line, then a conversation; "say" = model line only; "sound" = play the sound file
 # box: floor area (x1, y1, x2, y2), drawn with pick_zones.py
 # activity: what the model must see before speaking; phrase: fallback if the model fails
+# The brown door (x1, y1, x2, y2): people's feet there; DOOR_NEAR px to its left is the kitchen side
+DOOR_BOX = (1560, 600, 1920, 1080)
+DOOR_NEAR = 400
+DOOR_COOLDOWN = 60
+DOOR = {
+    "in": {"activity": "מישהו בדיוק נכנס הביתה מהדלת החומה (מסומנת באדום). ברך אותו שהגיע הביתה, לפי השעה.",
+           "phrase": "ברוך הבא הביתה!"},
+    "out": {"activity": "מישהו בדיוק יוצא מהבית דרך הדלת החומה (מסומנת באדום). תן תזכורת יציאה קצרה ומצחיקה: מפתחות, ארנק, גז, לפי מה שרואים.",
+            "phrase": "רגע! לקחת מפתחות?"},
+}
+
 ZONES = [
     # Anyone in the kitchen: the model sees what they are doing and starts a conversation
     {

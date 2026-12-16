@@ -12,6 +12,7 @@ import config
 import profiles
 import spending
 import conversation
+import door
 import vision
 import voice
 
@@ -123,6 +124,27 @@ def check_and_speak(zone, state):
         state["checking"] = False
 
 
+def door_event(kind):
+    # Someone came in (greet, then talk) or went out (a quick reminder)
+    event = config.DOOR[kind]
+    line = event["phrase"]
+    try:
+        frames = [latest]
+        _, said = vision.ask(frames, event["activity"], config.DOOR_BOX, people, person_boxes)
+        line = said or line
+    except Exception as e:
+        print(f"door: model failed ({e}), using the fixed phrase")
+    print(f"door {kind}: {line}")
+    if kind == "out":
+        speak(line)
+        return
+    with talking:
+        sting = f"sounds/stings/{config.PROFILE}.wav"
+        if os.path.exists(sting):
+            subprocess.run(["afplay", sting])
+        conversation.talk(line)
+
+
 def trigger(zone, state, now):
     # What a zone does when it fires; its config "action" picks one of these
     if zone["action"] == "sound":
@@ -141,6 +163,7 @@ def main():
     global people, person_boxes
     model = RFDETRBase()
     states = {zone["name"]: new_state() for zone in config.ZONES}
+    entrance, last_door = door.Door(), 0.0
     threading.Thread(target=read_stream, daemon=True).start()
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
     print("Watching the kitchen...")
@@ -169,7 +192,16 @@ def main():
         person_boxes = [box for kind, _, box in found if kind == "person"]
         people = len(person_boxes)
         now = time.time()
+        event = entrance.update([foot for kind, foot, _ in found if kind == "person"], now)
+        if event and now - last_door > config.DOOR_COOLDOWN:
+            last_door = now
+            states["people"]["last_spoken"] = now  # the door greeting replaces the kitchen opener
+            if spending.over_limit():
+                speak_free(config.DOOR[event]["phrase"])
+            else:
+                threading.Thread(target=door_event, args=(event,), daemon=True).start()
         view = frame.copy()
+        cv2.rectangle(view, config.DOOR_BOX[:2], config.DOOR_BOX[2:], (40, 90, 160), 4)
         for zone in config.ZONES:
             kinds = zone.get("detect", ["person"])
             occupied = any(kind in kinds and inside(foot, zone["box"]) for kind, foot, _ in found)
