@@ -158,7 +158,7 @@ def main():
     entrance, last_door = door.Door(), 0.0
     threading.Thread(target=read_stream, daemon=True).start()
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
-    print("Watching the kitchen...")
+    print("Home buddy is watching...")
 
     while True:
         frame = latest
@@ -168,7 +168,7 @@ def main():
         if time.time() - latest_time > STALE_SECONDS:
             view = frame.copy()
             cv2.putText(view, "No signal - check the phone", (40, 90), cv2.FONT_HERSHEY_SIMPLEX, 2.5, (0, 0, 255), 6)
-            cv2.imshow("Kitchen counter (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
+            cv2.imshow("Home buddy (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
             if cv2.waitKey(500) & 0xFF == ord("q"):
                 break
             continue
@@ -210,7 +210,7 @@ def main():
             cv2.circle(view, (int(foot[0]), int(foot[1])), 12, (0, 255, 255), -1)
             cv2.putText(view, kind, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 160, 0), 3)
 
-        cv2.imshow("Kitchen counter (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
+        cv2.imshow("Home buddy (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
 

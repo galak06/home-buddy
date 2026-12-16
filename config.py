@@ -12,7 +12,7 @@ PROFILE = "seinfeld"
 SPEND_LIMIT_USD = 5
 
 # Vision model on OpenRouter; it checks the real activity and writes what to say.
-# Key: KITCHEN_OPENROUTER_KEY in .env
+# Key: HOME_BUDDY_OPENROUTER_KEY in .env
 VISION_MODEL = "anthropic/claude-haiku-5.5"
 
 # Talking back: after a line is spoken it listens on the Mac mic and answers.

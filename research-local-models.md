@@ -1,4 +1,4 @@
-# Free local models for kitchen-counter (M2, 16 GB)
+# Free local models for home-buddy (M2, 16 GB)
 
 Researched 2026-12-16. Goal: see what someone is doing at a zone, then talk to them in Hebrew, all on the Mac.
 

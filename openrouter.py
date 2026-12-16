@@ -8,14 +8,14 @@ URL = "https://openrouter.ai/api/v1/chat/completions"
 
 
 def load_key():
-    key = os.environ.get("KITCHEN_OPENROUTER_KEY")
+    key = os.environ.get("HOME_BUDDY_OPENROUTER_KEY")
     if key:
         return key
     path = os.path.join(os.path.dirname(__file__), ".env")
     for line in open(path):
-        if line.startswith("KITCHEN_OPENROUTER_KEY="):
+        if line.startswith("HOME_BUDDY_OPENROUTER_KEY="):
             return line.split("=", 1)[1].strip().strip('"')
-    raise SystemExit("KITCHEN_OPENROUTER_KEY missing from .env")
+    raise SystemExit("HOME_BUDDY_OPENROUTER_KEY missing from .env")
 
 
 KEY = load_key()
