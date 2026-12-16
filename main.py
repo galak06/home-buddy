@@ -47,7 +47,7 @@ def update_zone(state, occupied, now, dwell):
 
 
 def new_state():
-    return {"entered": None, "last_seen": None, "spoken": False, "checking": False, "last_spoken": 0}
+    return {"entered": None, "last_seen": None, "spoken": False, "checking": False, "last_spoken": 0, "next_check": 0}
 
 
 def speak_free(phrase):
@@ -106,9 +106,10 @@ def check_and_speak(zone, state):
             else:
                 speak(line or zone["phrase"])
         else:
-            # Not the real activity yet: wait another dwell and look again
+            # Not the real activity yet: look again later, not every dwell (each look costs a model call)
             state["spoken"] = False
             state["entered"] = time.time()
+            state["next_check"] = time.time() + config.RECHECK_SECONDS
     except Exception as e:
         print(f"{zone['name']}: model check failed ({e}), using the fixed phrase")
         state["last_spoken"] = time.time()  # keep the cooldown, or failures repeat the phrase
@@ -166,9 +167,12 @@ def main():
             occupied = any(kind in kinds and inside(foot, zone["box"]) for kind, foot, _ in found)
             state = states[zone["name"]]
             # Cooldown caps model calls and chatter when someone lingers or comes and goes
-            cooling = now - state["last_spoken"] < zone.get("cooldown", config.COOLDOWN_SECONDS)
-            if update_zone(state, occupied, now, zone["dwell"]) and not state["checking"] and not cooling:
-                trigger(zone, state, now)
+            cooling = now - state["last_spoken"] < zone.get("cooldown", config.COOLDOWN_SECONDS) or now < state["next_check"]
+            if update_zone(state, occupied, now, zone["dwell"]):
+                if state["checking"] or cooling:
+                    state["spoken"] = False  # not now: fire again once the check or cooldown is over
+                else:
+                    trigger(zone, state, now)
             draw_zone(view, zone, states[zone["name"]], now)
 
         watched = {k for zone in config.ZONES for k in zone.get("detect", ["person"])}

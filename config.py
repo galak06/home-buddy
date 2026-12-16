@@ -28,6 +28,8 @@ SPEECH_OVER_NOISE = 2.0  # talking = this many times louder than the room noise;
 
 # Don't speak again in the same zone for this long (also caps model calls)
 COOLDOWN_SECONDS = 60
+# When the model says no one is really doing anything, wait this long before asking it again
+RECHECK_SECONDS = 20
 
 # detect: what to look for (COCO names, default ["person"])
 # action: "talk" = model line, then a conversation; "say" = model line only; "sound" = play the sound file
