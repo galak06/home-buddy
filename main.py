@@ -70,6 +70,7 @@ def play(zone):
 latest = None
 latest_time = 0.0
 talking = threading.Lock()
+people = 0  # people the camera sees right now
 
 
 def read_stream():
@@ -96,12 +97,15 @@ def check_and_speak(zone, state):
         for _ in range(3):
             frames.append(latest)
             time.sleep(0.3)
-        doing, line = vision.ask(frames, zone["activity"], zone["box"])
+        doing, line = vision.ask(frames, zone["activity"], zone["box"], people if zone["action"] == "talk" else 0)
         print(f"{zone['name']}: doing={doing} {line}")
         if doing:
             state["last_spoken"] = time.time()
             if zone["action"] == "talk":
                 with talking:  # one conversation at a time
+                    sting = f"sounds/stings/{config.PROFILE}.wav"
+                    if os.path.exists(sting):
+                        subprocess.run(["afplay", sting])  # the profile's sound, like a sitcom bass riff
                     conversation.talk(line or zone["phrase"])
             else:
                 speak(line or zone["phrase"])
@@ -133,6 +137,7 @@ def trigger(zone, state, now):
 
 
 def main():
+    global people
     model = RFDETRBase()
     states = {zone["name"]: new_state() for zone in config.ZONES}
     threading.Thread(target=read_stream, daemon=True).start()
@@ -160,6 +165,7 @@ def main():
             for (x1, y1, x2, y2), c in zip(detections.xyxy, detections.class_id)
         ]
 
+        people = sum(kind == "person" for kind, _, _ in found)
         now = time.time()
         view = frame.copy()
         for zone in config.ZONES:

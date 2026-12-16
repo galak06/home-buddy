@@ -7,6 +7,7 @@ import numpy as np
 import sounddevice as sd
 
 import config
+import memory
 import profiles
 import vision
 import voice
@@ -31,6 +32,7 @@ def system():
 
 
 def speak_and_wait(text):
+    memory.add("עוזר", text)
     voice.speak(text)
 
 
@@ -112,6 +114,7 @@ def talk(first_line):
             print("  (only noise)")
             return
         print(f"  heard: {answer.get('heard')}")
+        memory.add("בן בית", answer.get("heard"))
         print(f"  reply: {answer.get('reply')}")
         history += [f"בן בית: {answer.get('heard', '')}", f"עוזר: {answer.get('reply', '')}"]
         if answer.get("reply"):

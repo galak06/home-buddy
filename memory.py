@@ -1,0 +1,29 @@
+"""What was said today, so the model can avoid repeating jokes and call back to earlier ones."""
+import json
+import os
+import time
+
+LOG = os.path.join(os.path.dirname(__file__), "memory.jsonl")
+
+
+def add(who, text):
+    if text:
+        with open(LOG, "a") as f:
+            f.write(json.dumps({"t": time.time(), "who": who, "text": text}, ensure_ascii=False) + "\n")
+
+
+def today(n=8):
+    # The last n lines from today only (a new day starts fresh)
+    if not os.path.exists(LOG):
+        return []
+    start = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+    lines = [json.loads(line) for line in open(LOG) if line.strip()]
+    return [f"{time.strftime('%H:%M', time.localtime(x['t']))} {x['who']}: {x['text']}" for x in lines if x["t"] >= start][-n:]
+
+
+def prompt():
+    lines = today()
+    if not lines:
+        return ""
+    return ("מה כבר נאמר היום במטבח:\n" + "\n".join(lines) +
+            "\nאל תחזור על אותה בדיחה או ניסוח. מותר לחזור לבדיחה מקודם כקולבק, אם זה מצחיק.")

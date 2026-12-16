@@ -4,6 +4,7 @@ import time
 import cv2
 
 import config
+import memory
 import profiles
 import openrouter
 
@@ -15,6 +16,7 @@ def system():
         "האזור הרלוונטי מסומן במסגרת אדומה. "
         "בדוק אם האדם או החיה שבמסגרת באמת עושים את מה שמתואר, לא רק עומדים ליד. "
         f"אם כן, כתוב משפט פתיחה אחד בעברית מדוברת: {p['opening']} "
+        "אם יש במטבח שניים או יותר, התייחס לחבורה ולא לאדם אחד. "
         "תאר רק מה שבאמת רואים בתמונות, בלי להמציא חפצים. בלי להעליב. "
         "(עד 15 מילים, בלי אימוג'י.) "
         'ענה רק ב-JSON: {"doing": true/false, "say": "..."}'
@@ -44,8 +46,9 @@ def marked(frame, box):
     return frame
 
 
-def ask(frames, activity, box):
-    content = [{"type": "text", "text": f"{now_text()}\nהפעולה לבדוק: {activity}"}]
+def ask(frames, activity, box, people=0):
+    crowd = f"\nמספר האנשים שהמצלמה מזהה: {people}" if people else ""
+    content = [{"type": "text", "text": f"{now_text()}\nהפעולה לבדוק: {activity}{crowd}\n{memory.prompt()}"}]
     content += [{"type": "image_url", "image_url": {"url": to_data_url(marked(f, box))}} for f in frames]
     body = {
         "model": config.VISION_MODEL,
