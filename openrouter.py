@@ -20,6 +20,9 @@ KEY = load_key()
 
 
 def request(body=None, url=URL):
+    if body is not None:
+        # Kitchen pictures and voices: only providers that keep nothing and never train on it (a body may relax this)
+        body = {"provider": {"zdr": True, "data_collection": "deny"}, **body}
     data = None if body is None else json.dumps(body).encode()
     return urllib.request.Request(url, data=data, headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"})
 

@@ -26,6 +26,8 @@ def speak(text):
             "modalities": ["text", "audio"],
             "audio": {"voice": profiles.PROFILES[config.PROFILE]["tts_voice"], "format": "pcm16"},
             "stream": True,
+            # No zero-retention voice exists; this call only carries the line it speaks, never pictures or voices
+            "provider": {"data_collection": "deny"},
             "messages": [
                 {"role": "system", "content": system()},
                 {"role": "user", "content": f"<say>{text}</say>"},
