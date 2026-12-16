@@ -127,7 +127,8 @@ def talk(first_line, first_audio=None, must_hear=None):
         history = [f"עוזר: {first_line}"]
         speak_and_wait(first_line)
     else:
-        history = ["(בן בית קרא לך בשם)"]
+        # neutral on purpose: "someone called you" made the model hear her name in plain noise (2 of 4 tries)
+        history = ["(הקלטה מהמטבח. ייתכן שלא פנו אלייך בכלל: תמלל רק מה שבאמת נאמר)"]
     for turn in range(config.MAX_TURNS):
         audio = first_audio if turn == 0 and first_audio is not None else record()
         if audio is None:
