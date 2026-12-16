@@ -55,6 +55,14 @@ def mic_chunks():
                 yield RATE, data[:, 0].copy()
 
 
+def speech_level(data, rate):
+    # Loudness in the human-voice band only (300-3400 Hz): fridge hum, fan and TV bass don't count
+    spectrum = np.fft.rfft(data.astype(np.float32))
+    freqs = np.fft.rfftfreq(len(data), 1 / rate)
+    spectrum[(freqs < 300) | (freqs > 3400)] = 0
+    return np.abs(np.fft.irfft(spectrum, len(data))).mean()
+
+
 def record():
     # Wait up to LISTEN_SECONDS for speech, then stop after SILENCE_SECONDS of quiet.
     # Room noise (fridge, fan, TV) is a low percentile of all levels so far, re-judged every
@@ -62,7 +70,7 @@ def record():
     chunks, levels, heard, rate = [], [], False, RATE
     for rate, data in mic_chunks():
         chunks.append(data)
-        levels.append(np.abs(data).mean())
+        levels.append(speech_level(data, rate))
         threshold = max(config.SPEECH_LEVEL, np.percentile(levels, 20) * config.SPEECH_OVER_NOISE)
         loud = [level > threshold for level in levels]
         heard = any(loud)

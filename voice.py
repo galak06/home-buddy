@@ -40,7 +40,9 @@ def speak(text):
                 line = line.decode().strip()
                 if not line.startswith("data:") or line.endswith("[DONE]"):
                     continue
-                choices = json.loads(line[5:]).get("choices") or [{}]
+                chunk = json.loads(line[5:])
+                openrouter.log_call(config.TTS_MODEL, chunk.get("usage"))  # only the last chunk has usage
+                choices = chunk.get("choices") or [{}]
                 audio = choices[0].get("delta", {}).get("audio") or {}
                 if audio.get("data"):
                     out.write(base64.b64decode(audio["data"]))

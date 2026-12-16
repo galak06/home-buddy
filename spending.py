@@ -52,6 +52,15 @@ def report():
         print(f"{day}  ${total - prev:.4f}")
         prev = total
     print(f"total       ${prev:.4f}  (remaining ${float(rows[-1]['limit_remaining_usd']):.2f})")
+    if os.path.exists(openrouter.CALLS):
+        per_model = {}
+        with open(openrouter.CALLS) as f:
+            for r in csv.DictReader(f):
+                n, usd = per_model.get(r["model"], (0, 0.0))
+                per_model[r["model"]] = (n + 1, usd + float(r["cost_usd"] or 0))
+        print("\nper model (from calls.csv):")
+        for model, (n, usd) in sorted(per_model.items(), key=lambda x: -x[1][1]):
+            print(f"  {model:32} {n:5} calls  ${usd:.4f}")
 
 
 if __name__ == "__main__":

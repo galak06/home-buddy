@@ -1,5 +1,7 @@
+import csv
 import json
 import os
+import time
 import urllib.request
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -17,6 +19,20 @@ def load_key():
 
 
 KEY = load_key()
+CALLS = os.path.join(os.path.dirname(__file__), "calls.csv")
+
+
+def log_call(model, usage):
+    # One row per model call, so you can see exactly what costs money
+    if not usage:
+        return
+    new = not os.path.exists(CALLS)
+    with open(CALLS, "a", newline="") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["time", "model", "prompt_tokens", "completion_tokens", "cost_usd"])
+        w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), model, usage.get("prompt_tokens"),
+                    usage.get("completion_tokens"), usage.get("cost")])
 
 
 def request(body=None, url=URL):
@@ -30,7 +46,9 @@ def request(body=None, url=URL):
 def chat_json(body, timeout=20):
     # One chat call whose answer is a JSON object
     with urllib.request.urlopen(request(body), timeout=timeout) as resp:
-        text = json.load(resp)["choices"][0]["message"]["content"] or "{}"
+        data = json.load(resp)
+    log_call(body.get("model"), data.get("usage"))
+    text = data["choices"][0]["message"]["content"] or "{}"
     # Models sometimes wrap JSON in ```json fences
     text = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
     return json.loads(text)

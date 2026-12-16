@@ -15,10 +15,8 @@ import conversation
 import door
 import vision
 import voice
+from zone import Zone
 
-# A zone counts as empty only after no one was seen in it for this long,
-# so one missed detection doesn't restart the dwell timer.
-EMPTY_GRACE_SECONDS = 2
 # No new frame for this long = the phone dropped: show No signal and stop detecting
 STALE_SECONDS = 3
 
@@ -29,26 +27,6 @@ def inside(point, box):
     x, y = point
     x1, y1, x2, y2 = box
     return x1 <= x <= x2 and y1 <= y <= y2
-
-
-def update_zone(state, occupied, now, dwell):
-    # Returns True exactly once per visit, when the person has stayed `dwell` seconds.
-    if occupied:
-        if state["entered"] is None:
-            state["entered"] = now
-        state["last_seen"] = now
-        if not state["spoken"] and now - state["entered"] >= dwell:
-            state["spoken"] = True
-            return True
-    elif state["last_seen"] is not None and now - state["last_seen"] > EMPTY_GRACE_SECONDS:
-        state["entered"] = None
-        state["last_seen"] = None
-        state["spoken"] = False
-    return False
-
-
-def new_state():
-    return {"entered": None, "last_seen": None, "spoken": False, "checking": False, "last_spoken": 0, "next_check": 0}
 
 
 def speak_free(phrase):
@@ -92,77 +70,91 @@ def read_stream():
             cap = cv2.VideoCapture(config.CAMERA_URL)
 
 
-def check_and_speak(zone, state):
-    # Runs in a thread: a few frames ~0.5 s apart, then ask the vision model.
+def start_sting():
+    # The profile's sound (a sitcom bass riff...), started right away so there is no silence while the AI looks
+    path = os.path.join(os.path.dirname(__file__), "sounds", "stings", f"{config.PROFILE}.wav")
+    return subprocess.Popen(["afplay", path]) if os.path.exists(path) else None
+
+
+def converse(line, sting):
+    # One conversation at a time; a trigger during one is dropped, not queued
+    if not talking.acquire(blocking=False):
+        return
     try:
+        if sting:
+            sting.wait()
+        conversation.talk(line)
+    finally:
+        talking.release()
+
+
+def check_and_speak(zone):
+    # Runs in a thread: a few frames ~0.3 s apart, then ask the vision model.
+    talk = zone["action"] == "talk"
+    try:
+        if talk and talking.locked():
+            return  # already in a conversation: skip, and don't pay for a look
+        sting = start_sting() if talk else None
         frames = []
         for _ in range(3):
             frames.append(latest)
             time.sleep(0.3)
-        doing, line = vision.ask(frames, zone["activity"], zone["box"], people if zone["action"] == "talk" else 0, person_boxes)
+        doing, line = vision.ask(frames, zone["activity"], zone["box"], people if talk else 0, person_boxes)
         print(f"{zone['name']}: doing={doing} {line}")
-        if doing:
-            state["last_spoken"] = time.time()
-            if zone["action"] == "talk":
-                with talking:  # one conversation at a time
-                    sting = f"sounds/stings/{config.PROFILE}.wav"
-                    if os.path.exists(sting):
-                        subprocess.run(["afplay", sting])  # the profile's sound, like a sitcom bass riff
-                    conversation.talk(line or zone["phrase"])
-            else:
-                speak(line or zone["phrase"])
+        if not doing:
+            zone.retry_later(time.time())  # each look costs a model call, so not every dwell
+        elif talk:
+            zone.spoke(time.time())
+            converse(line or zone["phrase"], sting)
         else:
-            # Not the real activity yet: look again later, not every dwell (each look costs a model call)
-            state["spoken"] = False
-            state["entered"] = time.time()
-            state["next_check"] = time.time() + config.RECHECK_SECONDS
+            zone.spoke(time.time())
+            speak(line or zone["phrase"])
     except Exception as e:
         print(f"{zone['name']}: model check failed ({e}), using the fixed phrase")
-        state["last_spoken"] = time.time()  # keep the cooldown, or failures repeat the phrase
+        zone.spoke(time.time())  # keep the cooldown, or failures repeat the phrase
         speak(zone["phrase"])
     finally:
-        state["checking"] = False
+        zone.checking = False
 
 
 def door_event(kind):
     # Someone came in (greet, then talk) or went out (a quick reminder)
+    if kind == "in" and talking.locked():
+        return
     event = config.DOOR[kind]
+    sting = start_sting() if kind == "in" else None
     line = event["phrase"]
     try:
-        frames = [latest]
-        _, said = vision.ask(frames, event["activity"], config.DOOR_BOX, people, person_boxes)
+        _, said = vision.ask([latest], event["activity"], config.DOOR_BOX, people, person_boxes)
         line = said or line
     except Exception as e:
         print(f"door: model failed ({e}), using the fixed phrase")
     print(f"door {kind}: {line}")
     if kind == "out":
         speak(line)
-        return
-    with talking:
-        sting = f"sounds/stings/{config.PROFILE}.wav"
-        if os.path.exists(sting):
-            subprocess.run(["afplay", sting])
-        conversation.talk(line)
+    else:
+        converse(line, sting)
 
 
-def trigger(zone, state, now):
+def trigger(zone, now):
     # What a zone does when it fires; its config "action" picks one of these
     if zone["action"] == "sound":
         print(f"{zone['name']}: playing {zone['sound']}")
         play(zone)
-        state["last_spoken"] = now
+        zone.spoke(now)
     elif spending.over_limit():
         speak_free(zone["phrase"])  # over the local $ cap: fixed phrase, free voice
-        state["last_spoken"] = now
+        zone.spoke(now)
     else:  # "talk" or "say": the vision model looks first, then talks or just speaks
-        state["checking"] = True
-        threading.Thread(target=check_and_speak, args=(zone, state), daemon=True).start()
+        zone.checking = True
+        threading.Thread(target=check_and_speak, args=(zone,), daemon=True).start()
 
 
 def main():
     global people, person_boxes
     model = RFDETRBase()
-    states = {zone["name"]: new_state() for zone in config.ZONES}
+    zones = [Zone(cfg) for cfg in config.ZONES]
+    by_name = {z["name"]: z for z in zones}
     entrance, last_door = door.Door(), 0.0
     threading.Thread(target=read_stream, daemon=True).start()
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
@@ -195,25 +187,19 @@ def main():
         event = entrance.update([foot for kind, foot, _ in found if kind == "person"], now)
         if event and now - last_door > config.DOOR_COOLDOWN:
             last_door = now
-            states["people"]["last_spoken"] = now  # the door greeting replaces the kitchen opener
+            by_name["people"].spoke(now)  # the door greeting replaces the kitchen opener
             if spending.over_limit():
                 speak_free(config.DOOR[event]["phrase"])
             else:
                 threading.Thread(target=door_event, args=(event,), daemon=True).start()
         view = frame.copy()
         cv2.rectangle(view, config.DOOR_BOX[:2], config.DOOR_BOX[2:], (40, 90, 160), 4)
-        for zone in config.ZONES:
+        for zone in zones:
             kinds = zone.get("detect", ["person"])
             occupied = any(kind in kinds and inside(foot, zone["box"]) for kind, foot, _ in found)
-            state = states[zone["name"]]
-            # Cooldown caps model calls and chatter when someone lingers or comes and goes
-            cooling = now - state["last_spoken"] < zone.get("cooldown", config.COOLDOWN_SECONDS) or now < state["next_check"]
-            if update_zone(state, occupied, now, zone["dwell"]):
-                if state["checking"] or cooling:
-                    state["spoken"] = False  # not now: fire again once the check or cooldown is over
-                else:
-                    trigger(zone, state, now)
-            draw_zone(view, zone, states[zone["name"]], now)
+            if zone.update(occupied, now):
+                trigger(zone, now)
+            zone.draw(view, now)
 
         watched = {k for zone in config.ZONES for k in zone.get("detect", ["person"])}
         for kind, foot, box in found:
@@ -227,17 +213,6 @@ def main():
         cv2.imshow("Kitchen counter (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
-
-
-def draw_zone(view, zone, state, now):
-    # Green while someone is in the zone, with seconds waited so far
-    color = (0, 200, 0) if state["entered"] is not None else (0, 0, 255)
-    x1, y1, x2, y2 = zone["box"]
-    cv2.rectangle(view, (x1, y1), (x2, y2), color, 4)
-    label = zone["name"]
-    if state["entered"] is not None:
-        label += f" {min(now - state['entered'], zone['dwell']):.0f}/{zone['dwell']}s"
-    cv2.putText(view, label, (x1, max(y1 - 12, 30)), cv2.FONT_HERSHEY_SIMPLEX, 1.4, color, 3)
 
 
 if __name__ == "__main__":

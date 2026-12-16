@@ -3,3 +3,5 @@ __pycache__/
 .env
 spending.csv
 memory.jsonl
+privacy_check.jpg
+calls.csv
