@@ -38,7 +38,7 @@ button.x{background:none;color:#f88;padding:0 8px}.state{font-size:18px;font-wei
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 </style></head><body>
 <header><h1>שרה</h1><span id="models"></span></header>
-<main><div><img src="/stream" alt="camera">
+<main><div><img src="/stream" alt="camera" onerror="setTimeout(() => this.src = '/stream?' + Date.now(), 2000)">
 <div class="box"><div class="controls"><span class="state" id="state"></span>
 <button onclick="post('/sleep')">לישון</button><button onclick="post('/wake')">להעיר</button>
 <select id="profile" onchange="post('/profile?name='+this.value)"></select></div>
@@ -133,7 +133,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(PAGE.encode(), "text/html; charset=utf-8")
         elif self.path == "/data.json":
             self.send(json.dumps(data(), ensure_ascii=False).encode(), "application/json")
-        elif self.path == "/stream":
+        elif self.path.split("?")[0] == "/stream":  # ?n lets the page reconnect after she restarts
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=f")
             self.end_headers()
