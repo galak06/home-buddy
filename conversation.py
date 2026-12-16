@@ -1,4 +1,5 @@
 import base64
+import os
 import io
 import urllib.request
 import wave
@@ -119,7 +120,9 @@ def talk(first_line):
             return
         answer = reply(history, audio)
         if not answer.get("heard", "").strip():
-            print("  (only noise)")
+            # shortcut: keeps the last unheard answer on the Mac (overwritten each time) to debug the mic; remove once it hears well
+            open(os.path.join(os.path.dirname(__file__), "last_unheard.wav"), "wb").write(audio)
+            print("  (only noise, saved last_unheard.wav)")
             return
         print(f"  heard: {answer.get('heard')}")
         memory.add("בן בית", answer.get("heard"))
