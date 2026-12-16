@@ -48,6 +48,12 @@ RECHECK_SECONDS = 20
 DOOR_BOX = (1560, 600, 1920, 1080)
 DOOR_NEAR = 400
 DOOR_COOLDOWN = 60
+# The wooden table with the stools (x1, y1, x2, y2): people's feet here = sitting at it.
+# After someone sat `stay` s (a meal) and left `away` s ago, the vision model checks for dishes left on it.
+TABLE_BOX = (0, 560, 670, 1080)  # tabletop and the stools
+TABLE = {"stay": 180, "away": 30,
+         "activity": "doing=true אם יש על השולחן (מסומן באדום) צלחות, כוסות או כלים, גם אם אין שם אף אחד עכשיו; "
+                     "false אם הוא נקי. מי שאכל שם קם הרגע: בקש בהומור ובחביבות שיפנה אותם לכיור."}
 DOOR = {
     "in": {"activity": "מישהו בדיוק נכנס הביתה מהדלת החומה (מסומנת באדום). ברך אותו שהגיע הביתה, לפי השעה.",
            "phrase": "ברוך הבא הביתה!"},

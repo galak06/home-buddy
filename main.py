@@ -13,6 +13,7 @@ import profiles
 import spending
 import conversation
 import door
+import table
 import wake
 import memory
 import vision
@@ -137,6 +138,18 @@ def door_event(kind):
     respond(line, kind == "in", sting)
 
 
+def table_check():
+    # A meal just ended: one look at the table, and a nudge only if dishes were left on it
+    try:
+        dishes, line = vision.ask([latest], config.TABLE["activity"], config.TABLE_BOX, people, person_boxes)
+    except Exception as e:
+        print(f"table: model failed ({e})")
+        return
+    print(f"table: dishes={dishes} {line}")
+    if dishes and line and not talking.locked() and not conversation.asleep.is_set():
+        speak(line)
+
+
 def wake_up(audio, sure=False):
     # Someone said her name: take the mic now (so the listener stops) and answer in a thread
     if not talking.acquire(blocking=False):
@@ -204,6 +217,7 @@ def main():
     by_name = {z["name"]: z for z in zones}
     watched = {kind for z in zones for kind in z.detect}
     entrance, last_door = door.Door(), 0.0
+    dining = table.Table()
     threading.Thread(target=read_stream, daemon=True).start()
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
     memory.prune()  # old lines go even on days nobody talks
@@ -236,8 +250,12 @@ def main():
                 voice.say(config.DOOR[event]["phrase"], wait=False)
             else:
                 threading.Thread(target=door_event, args=(event,), daemon=True).start()
+        if dining.update([foot for kind, foot, _ in found if kind == "person"], now) \
+                and not conversation.asleep.is_set() and not spending.over_limit():
+            threading.Thread(target=table_check, daemon=True).start()
         view = frame.copy()
         cv2.rectangle(view, config.DOOR_BOX[:2], config.DOOR_BOX[2:], (40, 90, 160), 4)
+        cv2.rectangle(view, config.TABLE_BOX[:2], config.TABLE_BOX[2:], (60, 160, 60), 4)
         for zone in zones:
             if zone.update(zone.occupied(found), now):
                 trigger(zone, now)
