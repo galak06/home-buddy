@@ -1,0 +1,72 @@
+CAMERA_URL = "http://192.168.1.218:8080/video"  # IP Webcam app on the Android phone
+
+THRESHOLD = 0.5
+
+VOICE = "Carmit (Enhanced)"  # macOS fallback voice
+# Natural AI voice on OpenRouter (~1 s to start talking); falls back to VOICE if it fails
+TTS_MODEL = "openai/gpt-audio-mini"
+TTS_VOICE = "coral"
+# Local spending cap: at this total spend (USD) it stops calling paid models
+# and only uses the fixed phrases and the free Mac voice
+SPEND_LIMIT_USD = 5
+
+# Vision model on OpenRouter; it checks the real activity and writes what to say.
+# Key: KITCHEN_OPENROUTER_KEY in .env
+VISION_MODEL = "anthropic/claude-haiku-5.5"
+
+# Talking back: after a line is spoken it listens on the Mac mic and answers.
+TALK_MODEL = "google/gemini-3.8-flash"  # hears the audio and writes the reply; picked in an A/B for funnier lines
+MAX_TURNS = 10  # answers per conversation; it ends sooner if they stop answering or say goodbye
+LISTEN_SECONDS = 8  # how long to wait for someone to start talking
+SILENCE_SECONDS = 1.2  # quiet that ends their answer
+MAX_ANSWER_SECONDS = 12
+MIC = "phone"  # "phone" = IP Webcam mic in the kitchen, "mac" = the Mac's built-in mic
+PHONE_AUDIO_URL = "http://192.168.1.218:8080/audio.wav"
+SPEECH_LEVEL = 250  # minimum mic loudness that counts as talking
+SPEECH_OVER_NOISE = 2.0  # talking = this many times louder than the room noise; raise if it reacts to noise
+
+# Don't speak again in the same zone for this long (also caps model calls)
+COOLDOWN_SECONDS = 60
+
+# detect: what to look for (COCO names, default ["person"]); talk: False = speak only, no listening
+# box: floor area (x1, y1, x2, y2), drawn with pick_zones.py
+# activity: what the model must see before speaking; phrase: fallback if the model fails
+ZONES = [
+    # Anyone in the kitchen: the model sees what they are doing and starts a conversation
+    {
+        "name": "people",
+        "box": (0, 0, 1920, 1080),
+        "dwell": 3,
+        "cooldown": 30,
+        "activity": "יש אדם במטבח (כל פעולה נחשבת). פנה אליו בחום ובהומור לפי מה שהוא עושה עכשיו, ואפשר לשאול שאלה קצרה",
+        "phrase": "היי, מה קורה במטבח?",
+    },
+    {
+        "name": "pets",
+        "detect": ["bird"],
+        "box": (0, 0, 1920, 1080),  # anywhere in the kitchen
+        "dwell": 3,
+        "cooldown": 600,  # once every 10 minutes at most
+        "talk": False,
+        "activity": "ציפור נמצאת במטבח. פנה אליה ישירות בחיבה ובהומור, לפי מה שהיא עושה",
+        "phrase": "שלום חמוד",
+    },
+    {
+        "name": "dog",
+        "detect": ["dog"],
+        "box": (0, 0, 1920, 1080),
+        "dwell": 1,
+        "cooldown": 120,
+        "sound": "sounds/meow.mp3",  # a cat sound for the dog; no model call
+        "phrase": "מיאו! מיאו!",  # said instead until sounds/meow.mp3 exists
+    },
+    {
+        "name": "cat",
+        "detect": ["cat"],
+        "box": (0, 0, 1920, 1080),
+        "dwell": 1,
+        "cooldown": 120,
+        "sound": "sounds/bark.mp3",  # a dog sound for the cat; no model call
+        "phrase": "הב! הב הב!",  # said instead until sounds/bark.mp3 exists
+    },
+]

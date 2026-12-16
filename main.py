@@ -1,0 +1,182 @@
+import os
+import subprocess
+import threading
+import time
+
+import cv2
+from rfdetr import RFDETRBase
+from rfdetr.assets.coco_classes import COCO_CLASSES
+
+import config
+import spending
+import conversation
+import vision
+import voice
+
+# A zone counts as empty only after no one was seen in it for this long,
+# so one missed detection doesn't restart the dwell timer.
+EMPTY_GRACE_SECONDS = 2
+
+CLASS_NAMES = dict(COCO_CLASSES)
+
+
+def inside(point, box):
+    x, y = point
+    x1, y1, x2, y2 = box
+    return x1 <= x <= x2 and y1 <= y <= y2
+
+
+def update_zone(state, occupied, now, dwell):
+    # Returns True exactly once per visit, when the person has stayed `dwell` seconds.
+    if occupied:
+        if state["entered"] is None:
+            state["entered"] = now
+        state["last_seen"] = now
+        if not state["spoken"] and now - state["entered"] >= dwell:
+            state["spoken"] = True
+            return True
+    elif state["last_seen"] is not None and now - state["last_seen"] > EMPTY_GRACE_SECONDS:
+        state["entered"] = None
+        state["last_seen"] = None
+        state["spoken"] = False
+    return False
+
+
+def new_state():
+    return {"entered": None, "last_seen": None, "spoken": False, "checking": False, "last_spoken": 0}
+
+
+def speak_free(phrase):
+    subprocess.Popen(["say", "-v", config.VOICE, phrase])
+
+
+def speak(phrase):
+    threading.Thread(target=voice.speak, args=(phrase,), daemon=True).start()
+
+
+def play(zone):
+    # Sound zones skip the model: play the file, or say the fallback until the file exists
+    path = os.path.join(os.path.dirname(__file__), zone["sound"])
+    if os.path.exists(path):
+        subprocess.Popen(["afplay", path])
+    else:
+        speak_free(zone["phrase"])
+
+
+latest = None
+talking = threading.Lock()
+
+
+def read_stream():
+    # Keep only the newest frame: the model is slower than the camera, and
+    # reading frames in order would fall further and further behind.
+    global latest
+    cap = cv2.VideoCapture(config.CAMERA_URL)
+    while True:
+        ok, frame = cap.read()
+        if ok:
+            latest = frame
+        else:
+            print("Stream lost, reconnecting...")
+            cap.release()
+            time.sleep(2)
+            cap = cv2.VideoCapture(config.CAMERA_URL)
+
+
+def check_and_speak(zone, state):
+    # Runs in a thread: a few frames ~0.5 s apart, then ask the vision model.
+    try:
+        frames = []
+        for _ in range(3):
+            frames.append(latest)
+            time.sleep(0.5)
+        doing, line = vision.ask(frames, zone["activity"], zone["box"])
+        print(f"{zone['name']}: doing={doing} {line}")
+        if doing:
+            state["last_spoken"] = time.time()
+            if zone.get("talk", True):
+                with talking:  # one conversation at a time
+                    conversation.talk(line or zone["phrase"])
+            else:
+                speak(line or zone["phrase"])
+        else:
+            # Not the real activity yet: wait another dwell and look again
+            state["spoken"] = False
+            state["entered"] = time.time()
+    except Exception as e:
+        print(f"{zone['name']}: model check failed ({e}), using the fixed phrase")
+        speak(zone["phrase"])
+    finally:
+        state["checking"] = False
+
+
+def main():
+    model = RFDETRBase()
+    states = {zone["name"]: new_state() for zone in config.ZONES}
+    threading.Thread(target=read_stream, daemon=True).start()
+    threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
+    print("Watching the kitchen...")
+
+    while True:
+        frame = latest
+        if frame is None:
+            time.sleep(0.1)
+            continue
+
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        detections = model.predict(rgb, threshold=config.THRESHOLD)
+        # Foot point (bottom center) of every person or animal, with its class name
+        found = [
+            (CLASS_NAMES.get(int(c)), ((x1 + x2) / 2, y2), (x1, y1, x2, y2))
+            for (x1, y1, x2, y2), c in zip(detections.xyxy, detections.class_id)
+        ]
+
+        now = time.time()
+        view = frame.copy()
+        for zone in config.ZONES:
+            kinds = zone.get("detect", ["person"])
+            occupied = any(kind in kinds and inside(foot, zone["box"]) for kind, foot, _ in found)
+            state = states[zone["name"]]
+            # Cooldown caps model calls and chatter when someone lingers or comes and goes
+            cooling = now - state["last_spoken"] < zone.get("cooldown", config.COOLDOWN_SECONDS)
+            if update_zone(state, occupied, now, zone["dwell"]) and not state["checking"] and not cooling:
+                if "sound" in zone:
+                    print(f"{zone['name']}: playing {zone['sound']}")
+                    play(zone)
+                    state["last_spoken"] = now
+                    continue
+                if spending.over_limit():
+                    speak_free(zone["phrase"])  # over the local $ cap: fixed phrase, free voice
+                    state["last_spoken"] = now
+                    continue
+                state["checking"] = True
+                threading.Thread(target=check_and_speak, args=(zone, state), daemon=True).start()
+            draw_zone(view, zone, states[zone["name"]], now)
+
+        watched = {k for zone in config.ZONES for k in zone.get("detect", ["person"])}
+        for kind, foot, box in found:
+            if kind not in watched:
+                continue
+            x1, y1, x2, y2 = (int(v) for v in box)
+            cv2.rectangle(view, (x1, y1), (x2, y2), (255, 160, 0), 3)
+            cv2.circle(view, (int(foot[0]), int(foot[1])), 12, (0, 255, 255), -1)
+            cv2.putText(view, kind, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 160, 0), 3)
+
+        cv2.imshow("Kitchen counter (q to quit)", cv2.resize(view, None, fx=0.5, fy=0.5))
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
+
+
+def draw_zone(view, zone, state, now):
+    # Green while someone is in the zone, with seconds waited so far
+    color = (0, 200, 0) if state["entered"] is not None else (0, 0, 255)
+    x1, y1, x2, y2 = zone["box"]
+    cv2.rectangle(view, (x1, y1), (x2, y2), color, 4)
+    label = zone["name"]
+    if state["entered"] is not None:
+        label += f" {min(now - state['entered'], zone['dwell']):.0f}/{zone['dwell']}s"
+    cv2.putText(view, label, (x1, max(y1 - 12, 30)), cv2.FONT_HERSHEY_SIMPLEX, 1.4, color, 3)
+
+
+if __name__ == "__main__":
+    main()
