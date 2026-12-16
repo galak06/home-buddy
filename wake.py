@@ -1,4 +1,4 @@
-"""Wake word: between conversations, listen on the phone mic for "שיפרא". Runs on the Mac (local Whisper)."""
+"""Wake word: between conversations, listen on the phone mic for her name (config.NAME). Runs on the Mac (local Whisper)."""
 import re
 import time
 
@@ -7,14 +7,13 @@ import numpy as np
 import config
 import conversation
 
-NAMES = ("שיפר", "שפרה", "שפרא")  # word starts Whisper uses for the name (שיפרא, שיפרה, שיפראי, שפרה...)
 MAX_SEGMENT = 6.0  # seconds: longer sounds (TV) are cut and checked in pieces
 END_QUIET = 0.6    # seconds of quiet that end a spoken phrase
 
 
 def has_name(text):
     # The name in the first three words ("שיפרא, ...", "היי שיפרא ...")
-    return any(w.startswith(NAMES) for w in re.findall(r"[א-ת]+", text)[:3])
+    return any(w in config.WAKE_WORDS for w in re.findall(r"[א-ת]+", text)[:3])
 
 
 def to_16k(chunks, rate):
@@ -68,6 +67,6 @@ def listen(busy, on_wake):
 
 
 if __name__ == "__main__":
-    assert has_name(" שיפרה, משעה") and has_name(" היי שפרה") and has_name("שיפר איפה משקפיים") and has_name("שיפראי שלנו")
-    assert not has_name("ספרה 1-2") and not has_name("אני הולך לצופר") and not has_name("המצב שלו השתפר מאוד")
+    assert has_name(" שרה, מה שע?") and has_name("שרה איפה משקפיים") and has_name("היי סרה")
+    assert not has_name("השר אמר היום") and not has_name("שרון הגיע") and not has_name("מה נשמע היום בחדשות")
     print("wake self-check ok")
