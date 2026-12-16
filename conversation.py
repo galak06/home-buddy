@@ -55,22 +55,22 @@ def mic_chunks():
 
 def record():
     # Wait up to LISTEN_SECONDS for speech, then stop after SILENCE_SECONDS of quiet.
-    chunks, heard, quiet, rate = [], False, 0.0, RATE
+    # Room noise (fridge, fan, TV) is a low percentile of all levels so far, re-judged every
+    # chunk, so an answer that starts right away is still caught once a pause shows the noise.
+    chunks, levels, heard, rate = [], [], False, RATE
     for rate, data in mic_chunks():
         chunks.append(data)
-        level = np.abs(data).mean()
-        if len(chunks) <= 5:  # first 0.5 s sets the room's noise floor (fridge, fan, TV)
-            floor = np.median([np.abs(c).mean() for c in chunks])
-            continue
-        if level > max(config.SPEECH_LEVEL, floor * config.SPEECH_OVER_NOISE):
-            heard, quiet = True, 0.0
-        else:
-            quiet += CHUNK
-        if not heard and len(chunks) * CHUNK >= config.LISTEN_SECONDS:
+        levels.append(np.abs(data).mean())
+        threshold = max(config.SPEECH_LEVEL, np.percentile(levels, 20) * config.SPEECH_OVER_NOISE)
+        loud = [level > threshold for level in levels]
+        heard = any(loud)
+        quiet = (len(loud) - 1 - max(i for i, x in enumerate(loud) if x)) * CHUNK if heard else 0
+        elapsed = len(chunks) * CHUNK
+        if not heard and elapsed >= config.LISTEN_SECONDS:
             return None
         if heard and quiet >= config.SILENCE_SECONDS:
             break
-        if len(chunks) * CHUNK >= config.MAX_ANSWER_SECONDS:
+        if elapsed >= config.MAX_ANSWER_SECONDS:
             break
     if not heard:
         return None

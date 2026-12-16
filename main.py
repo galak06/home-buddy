@@ -111,6 +111,7 @@ def check_and_speak(zone, state):
             state["entered"] = time.time()
     except Exception as e:
         print(f"{zone['name']}: model check failed ({e}), using the fixed phrase")
+        state["last_spoken"] = time.time()  # keep the cooldown, or failures repeat the phrase
         speak(zone["phrase"])
     finally:
         state["checking"] = False
