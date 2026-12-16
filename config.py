@@ -23,8 +23,8 @@ SILENCE_SECONDS = 0.8  # quiet that ends their answer
 MAX_ANSWER_SECONDS = 12
 MIC = "phone"  # "phone" = IP Webcam mic in the kitchen, "mac" = the Mac's built-in mic
 PHONE_AUDIO_URL = "http://192.168.1.218:8080/audio.wav"
-SPEECH_LEVEL = 250  # minimum mic loudness that counts as talking
-SPEECH_OVER_NOISE = 2.0  # talking = this many times louder than the room noise; raise if it reacts to noise
+SPEECH_LEVEL = 60  # minimum voice-band loudness that counts as talking (quiet kitchen ~15-28, a voice 50-150)
+SPEECH_OVER_NOISE = 3.0  # talking = this many times louder than the room noise; raise if it reacts to noise
 
 # Don't speak again in the same zone for this long (also caps model calls)
 COOLDOWN_SECONDS = 60
