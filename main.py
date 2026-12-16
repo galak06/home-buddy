@@ -228,6 +228,7 @@ def main():
     threading.Thread(target=read_stream, daemon=True).start()
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
     memory.prune()  # old lines go even on days nobody talks
+    portal.status = lambda: {"talking": talking.locked() or voice.speaking(), "people": people}
     portal.start()
     if config.WAKE:
         # the listener pauses in conversations and while she speaks, so it never hears her own voice

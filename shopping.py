@@ -21,6 +21,12 @@ def add(new):
                 have.append(item)
 
 
+def remove(item):
+    rest = [x for x in items() if x != item]
+    clear()
+    add(rest)
+
+
 def clear():
     if os.path.exists(FILE):
         os.remove(FILE)
@@ -35,5 +41,6 @@ if __name__ == "__main__":
     FILE = os.path.join(os.path.dirname(__file__), ".shopping_selfcheck.txt")
     clear(); add(["חלב", "טחינה", "חלב", " "]); add(["ביצים"])
     assert items() == ["חלב", "טחינה", "ביצים"], items()
+    remove("טחינה"); assert items() == ["חלב", "ביצים"], items()
     clear(); assert items() == []
     print("shopping self-check ok")

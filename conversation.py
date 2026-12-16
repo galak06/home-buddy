@@ -1,5 +1,6 @@
 import base64
 import subprocess
+import time
 import threading
 import io
 import urllib.request
@@ -125,6 +126,9 @@ def reply(history, audio):
     return openrouter.chat_json(body)
 
 
+timers = []  # (end time, label) of running timers, for the portal
+
+
 def act(answer):
     # What the model asked for besides talking: a timer, the shopping list
     seconds = int(answer.get("timer_seconds") or 0)
@@ -132,6 +136,7 @@ def act(answer):
         label = answer.get("timer_label") or ""
         # shortcut: timers live in memory only and are lost on a restart; fine for cooking times
         threading.Timer(seconds, ring, args=(label,)).start()
+        timers.append((time.time() + seconds, label))
         print(f"  (timer {seconds} s: {label})")
     if answer.get("clear_list"):
         shopping.clear()
