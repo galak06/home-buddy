@@ -144,3 +144,7 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `openrouter.py`, `spending.py`: API calls, cost log and spending cap
 - `config.py`, `profiles.py`: all settings and personalities
 - `notes/`: model research and review notes
+
+## License
+
+MIT, see `LICENSE`. The animal sounds in `sounds/` keep their own licenses (`sounds/CREDITS.md`).
