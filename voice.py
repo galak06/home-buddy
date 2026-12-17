@@ -107,7 +107,7 @@ ACK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sounds", "ac
 
 def ack():
     """Plays a short "אהה" in her current voice right away; made once with the AI voice, then kept on the Mac."""
-    if spending.over_limit():
+    if not config.ACK or spending.over_limit():
         return
     word = random.choice(ACKS)
     path = os.path.join(ACK_DIR, f"{profiles.PROFILES[config.PROFILE]['tts_voice']}-{ACKS.index(word)}.pcm")

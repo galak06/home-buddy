@@ -36,6 +36,7 @@ VISION_MODEL = "anthropic/claude-haiku-5.5"
 TALK_PROVIDERS = ["google-vertex/global/priority", "google-vertex/global"]
 TALK_MODEL = "google/gemini-3.8-flash"  # hears the audio and writes the reply; picked in an A/B for funnier lines
 CONTEXT_MINUTES = 15  # a new conversation within this time continues the last one instead of starting fresh
+ACK = False  # a short "אהה, רגע" before each answer; off by Gil's choice (it felt odd, 2026-12-17)
 MAX_TURNS = 4  # answers per conversation; it ends sooner if they stop answering or say goodbye
 LISTEN_SECONDS = 8  # how long to wait for someone to start talking
 SILENCE_SECONDS = 0.8  # quiet that ends their answer
