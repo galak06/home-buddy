@@ -1,6 +1,6 @@
 # home-buddy
 
-A phone camera watches a room of your home: the kitchen, the living room, a kids' room or the office (`ROOM` in `.env`: `setup.sh` looks at the camera, guesses the room and lets you confirm it). When someone stays in a zone, a vision model checks what they are really doing and says a funny Hebrew line, then talks with them. It greets people coming in through the front door and reminds people leaving. Faces and the fridge photos are pixelated on the Mac before any picture is uploaded.
+A phone camera watches a room of your home: the kitchen, the living room, a kids' room or the office (`ROOM` in `.env`: `setup.sh` looks at the camera and recognizes the room by itself). When someone stays in a zone, a vision model checks what they are really doing and says a funny Hebrew line, then talks with them. It greets people coming in through the front door and reminds people leaving. Faces and the fridge photos are pixelated on the Mac before any picture is uploaded.
 
 Her name is **שרה** (`config.NAME`). Say it any time ("שרה, מה השעה?") and she answers. Tell her "שרה, לכי לישון" and she stays silent (no lines, door greetings or animal sounds) until her name is called again; the camera keeps watching. A restart wakes her.
 

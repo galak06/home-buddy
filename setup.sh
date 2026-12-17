@@ -50,10 +50,8 @@ echo "OK"
 OLDROOM=$(get ROOM)
 echo "Looking at the camera to see which room it is..."
 GUESS=$(.venv/bin/python detect_room.py 2>/dev/null | tail -1 || true)
-DEFAULT=${OLDROOM:-${GUESS:-מטבח}}
-[ -n "$GUESS" ] && echo "She thinks it is: $GUESS"
-read -r -p "Room, in Hebrew without ה (Enter for $DEFAULT): " ROOM
-ROOM=${ROOM:-$DEFAULT}
+# No question: her own guess wins; a dark or unclear frame keeps the saved room (or מטבח)
+ROOM=${GUESS:-${OLDROOM:-מטבח}}
 put ROOM "$ROOM"
 echo "OK: she lives in the $ROOM"
 
