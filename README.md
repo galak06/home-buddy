@@ -177,7 +177,7 @@ A dog in view gets three meows, a cat a bark (at most every 2 minutes; `repeat` 
 
 ## Mac app
 
-`~/Applications/Sara.app` (built by `setup.sh` from `sara.applescript`): opening it starts her and opens the portal, quitting it (Dock or Cmd+Q) stops her. Output goes to `sara.log`.
+`~/Applications/Sara.app` (built by `setup.sh` from `sara.applescript`): opening it first runs `update.sh` (pulls the newest `main` from GitHub; skipped when offline, off `main` or with local changes; reinstalls packages if `requirements.txt` changed), then starts her and opens the portal, quitting it (Dock or Cmd+Q) stops her. Output goes to `sara.log`.
 
 ## Portal
 

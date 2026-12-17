@@ -1,4 +1,4 @@
--- Sara.app: opening starts her and the portal, quitting the app (Dock or Cmd+Q) stops her
+-- Sara.app: opening updates her from GitHub main (update.sh), starts her and the portal, quitting the app (Dock or Cmd+Q) stops her
 -- A pid file, not pkill by name: a name match would also hit unrelated shells that mention the command
 property dir : "__DIR__" -- setup.sh puts the project folder here
 
@@ -8,7 +8,7 @@ end stopSara
 
 on run
 	stopSara()
-	do shell script "cd " & quoted form of dir & " && { nohup .venv/bin/python -u main.py > sara.log 2>&1 & echo $! > sara.pid; }"
+	do shell script "cd " & quoted form of dir & " && ./update.sh > sara.log 2>&1; { nohup .venv/bin/python -u main.py >> sara.log 2>&1 & echo $! > sara.pid; }"
 	repeat 30 times
 		delay 2
 		try
