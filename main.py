@@ -247,6 +247,7 @@ def main():
     print("Home buddy is watching...")
 
     threading.Thread(target=detect_room.watch, args=(lambda: latest,), daemon=True).start()
+    conversation.camera = lambda: (latest, list(person_boxes))  # she sees the room while she talks
     while True:
         frame = latest
         if frame is None:

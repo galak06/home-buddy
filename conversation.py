@@ -20,10 +20,15 @@ from config import ROOM
 RATE = 16000
 CHUNK = 0.1  # seconds per mic read
 
+camera = None  # set by main: returns (latest frame, person boxes), so she sees the room while she talks
+
+
 def system():
     p = profiles.PROFILES[config.PROFILE]
     return (
-        f"{p['persona']} קוראים לך {config.NAME}. את מדברת עם בני הבית בעברית, תמיד בלשון נקבה על עצמך. "
+        f"{p['persona']} קוראים לך {config.NAME}, וכשאומרים '{config.NAME}' מדברים אלייך. את מדברת עם בני הבית בעברית, תמיד בלשון נקבה על עצמך. "
+        f"יש לך מצלמה שרואה את ה{ROOM}: התמונה המצורפת היא מה שאת רואה עכשיו (פנים מטושטשות בכוונה). "
+        "כששואלים מה את רואה, מה הם עושים או אוכלים, עני לפי התמונה. אל תגידי שאין לך עיניים. "
         "אם קראו לך בשם, תענה למה שביקשו, ואם רק קראו לך בלי בקשה, שאל בקצרה מה הם צריכים. "
         "אתה כבר אמרת להם משהו, ועכשיו הם עונים לך בקול. תקשיב טוב למה שאמרו ותתייחס לזה ממש. "
         f"הסגנון שלך: {p['replies']} "
@@ -117,6 +122,9 @@ def reply(history, audio):
         {"type": "text", "text": vision.now_text() + "\n" + memory.prompt() + "\n" + shopping.prompt() + "\nהשיחה עד עכשיו:\n" + "\n".join(history)},
         {"type": "input_audio", "input_audio": {"data": base64.b64encode(audio).decode(), "format": "wav"}},
     ]
+    frame, heads = camera() if camera else (None, [])
+    if frame is not None:
+        content.append({"type": "image_url", "image_url": {"url": vision.to_data_url(vision.blur_heads(frame, heads))}})
     body = {
         "model": config.TALK_MODEL,
         "messages": [{"role": "system", "content": system()}, {"role": "user", "content": content}],
