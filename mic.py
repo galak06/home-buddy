@@ -22,6 +22,7 @@ _queue = collections.deque(maxlen=KEEP)  # (number, rate, samples), oldest first
 _next = 0  # number of the next chunk to arrive
 _new = threading.Condition()
 _started = False
+last = {"time": 0.0, "level": 0.0}  # the newest chunk, for the portal's mic meter
 
 
 def _source():
@@ -46,6 +47,7 @@ def _source():
 
 def push(rate, data):
     global _next
+    last.update(time=time.time(), level=float(np.abs(data.astype(np.float32)).mean()))
     with _new:
         _queue.append((_next, rate, data))
         _next += 1

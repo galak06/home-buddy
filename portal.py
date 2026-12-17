@@ -13,6 +13,7 @@ import cv2
 import config
 import conversation
 import memory
+import mic
 import openrouter
 import profiles
 import shopping
@@ -39,11 +40,13 @@ button.x{background:none;color:#f88;padding:0 8px}.state{font-size:18px;font-wei
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 input{background:#2a2a2a;color:#eee;border:0;border-radius:8px;padding:8px 10px;font-size:14px;flex:1;min-width:0}
 form{display:flex;gap:8px;margin-top:8px}button.quiet{background:#555}
+.mic{display:inline-flex;gap:8px;align-items:center}.meter{width:90px;height:8px;background:#333;border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:#4caf50;transition:width .15s}
 .bars{display:flex;gap:6px;align-items:flex-end;height:90px}.bar{flex:1;text-align:center;font-size:11px;color:#aaa}
 .bar div{background:#2f5d8a;border-radius:4px 4px 0 0;margin-bottom:4px}
 @media (max-width:800px){main{grid-template-columns:1fr}.box{max-height:none}}
 </style></head><body>
-<header><h1>שרה</h1><span class="pill" id="room"></span><span id="models"></span></header>
+<header><h1>שרה</h1><span class="pill" id="room"></span><span class="pill mic" id="mic"><span id="micText">🎤</span><span class="meter"><i id="micBar"></i></span></span><span id="models"></span></header>
 <main><div><img id="cam" alt="camera">
 <div class="box"><div class="controls"><span class="state" id="state"></span>
 <button onclick="post('/sleep')">לישון</button><button onclick="post('/wake')">להעיר</button>
@@ -80,6 +83,20 @@ async function tick(){
   $('calls').innerHTML = d.calls.map(c => `<tr><td>${c.time}</td><td>${c.model}</td><td>$${c.cost}</td></tr>`).join('');
 }
 tick(); setInterval(tick, 2000);
+// the mic meter: its own fast poll, so the bar moves with the voice
+const MIC = {listening: ['🎤 מקשיבה', '#4caf50'], recording: ['🔴 מקליטה תשובה', '#e53935'], talking: ['🔈 מדברת', '#888'], off: ['🎤 המיקרופון מנותק', '#555']};
+async function micTick(){
+  try {
+    const m = await (await fetch('/mic.json')).json();
+    const [label, color] = MIC[m.state];
+    document.getElementById('micText').textContent = label;
+    const bar = document.getElementById('micBar');
+    bar.style.background = color;
+    bar.style.width = Math.min(100, Math.round(m.level / 15)) + '%';
+  } catch (e) {}
+  setTimeout(micTick, 200);
+}
+micTick();
 // one still at a time instead of an MJPEG stream: some browsers freeze a long stream, this keeps going after restarts too
 const cam = document.getElementById('cam');
 function next(){ const n = new Image(); n.onload = () => { cam.src = n.src; setTimeout(next, 250); };
@@ -167,6 +184,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             self.send(PAGE.encode(), "text/html; charset=utf-8")
+        elif self.path == "/mic.json":
+            live = time.time() - mic.last["time"] < 2
+            state = "off" if not live else "talking" if status()["talking"] and not conversation.listening.is_set() \
+                else "recording" if conversation.listening.is_set() else "listening"
+            self.send(json.dumps({"state": state, "level": mic.last["level"] if live else 0}).encode(), "application/json")
         elif self.path == "/data.json":
             self.send(json.dumps(data(), ensure_ascii=False).encode(), "application/json")
         elif self.path.split("?")[0] == "/frame.jpg":
@@ -197,6 +219,7 @@ if __name__ == "__main__":
     assert "שרה" in urllib.request.urlopen(base + "/").read().decode()
     post("/sleep"); assert "ישנה" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
     assert json.load(urllib.request.urlopen(base + "/data.json"))["room"] == config.ROOM
+    assert json.load(urllib.request.urlopen(base + "/mic.json"))["state"] == "off"
     post("/wake"); assert "מקשיבה" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
     post("/profile?name=savta"); assert config.PROFILE == "savta"
     post("/quiet?minutes=60"); assert "שקט עד" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
