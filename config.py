@@ -46,6 +46,7 @@ PHONE_AUDIO_URL = PHONE + "/audio.wav"
 # "1" = her voice plays from the phone (the Sara speaker app in android/), else from the Mac's speakers
 PHONE_SPEAKER = _env("PHONE_SPEAKER", "") == "1"
 PHONE_SPEAKER_PORT = 8081
+DARK_LUX = 5  # under this (lux, from the phone app) the room is dark: she keeps quiet like at night
 SPEECH_LEVEL = 60  # minimum voice-band loudness that counts as talking (quiet kitchen ~15-28, a voice 50-150)
 SPEECH_OVER_NOISE = 3.0  # talking = this many times louder than the room noise; raise if it reacts to noise
 

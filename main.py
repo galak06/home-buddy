@@ -17,6 +17,8 @@ import door
 import table
 import wake
 import memory
+import phone
+import shopping
 import portal
 import vision
 import voice
@@ -95,7 +97,7 @@ def can_speak():
     # She speaks on her own only when not in a conversation, not told to sleep, not at night,
     # and not right after being ignored; her name always works (wake_up does not ask this)
     return (not talking.locked() and not conversation.asleep.is_set()
-            and not quiet_hours(time.localtime().tm_hour) and time.time() >= conversation.quiet_until)
+            and not quiet_hours(time.localtime().tm_hour) and not phone.dark() and time.time() >= conversation.quiet_until)
 
 
 def respond(line, talk, sting):
@@ -238,7 +240,7 @@ def main():
     threading.Thread(target=spending.watch, daemon=True).start()  # spending.csv every 15 min
     memory.prune()  # old lines go even on days nobody talks
     portal.status = lambda: {"talking": talking.locked() or voice.speaking(), "people": people,
-                             "night": quiet_hours(time.localtime().tm_hour)}
+                             "night": quiet_hours(time.localtime().tm_hour) or phone.dark()}
     portal.start()
     if config.WAKE:
         # the listener pauses in conversations and while she speaks, so it never hears her own voice
@@ -248,6 +250,11 @@ def main():
 
     threading.Thread(target=detect_room.watch, args=(lambda: latest,), daemon=True).start()
     conversation.camera = lambda: (latest, list(person_boxes))  # she sees the room while she talks
+    phone.start(lambda: phone.screen_text(
+        "😴 ישנה" if conversation.asleep.is_set() else "🗣 מדברת" if voice.speaking()
+        else "🤔 חושבת" if talking.locked() else "🌙 חושך, שקט" if phone.dark() else "👂 מקשיבה",
+        [(end - time.time(), label) for end, label in conversation.timers if end > time.time()],
+        shopping.items()))
     while True:
         frame = latest
         if frame is None:

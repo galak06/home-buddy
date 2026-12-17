@@ -6,6 +6,10 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
@@ -25,6 +29,8 @@ import java.net.Socket;
  * then raw 16-bit mono samples as they arrive from the voice model, then closes its side.
  * The phone plays them as they come and answers "done\n" once the last sample was heard,
  * so the Mac knows when she stopped talking. One voice at a time: lines wait their turn.
+ * Two more one-line commands: "SHOW <text>" puts text on the screen (\n as a literal backslash-n),
+ * and "LIGHT" answers the room's light in lux (-1 without a light sensor).
  */
 public class SpeakerService extends Service {
     static final int PORT = 8081;
@@ -32,6 +38,8 @@ public class SpeakerService extends Service {
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
     private Thread server;
+    static volatile String shown = "";  // what MainActivity puts on the screen
+    static volatile float lux = -1;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -55,6 +63,14 @@ public class SpeakerService extends Service {
             wifi = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE))
                     .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "sara:speaker");
             wifi.acquire();
+            SensorManager sm = getSystemService(SensorManager.class);
+            Sensor light = sm.getDefaultSensor(Sensor.TYPE_LIGHT);
+            if (light != null) {
+                sm.registerListener(new SensorEventListener() {
+                    public void onSensorChanged(SensorEvent e) { lux = e.values[0]; }
+                    public void onAccuracyChanged(Sensor s, int a) { }
+                }, light, SensorManager.SENSOR_DELAY_NORMAL);
+            }
             server = new Thread(new Runnable() { public void run() { serve(); } }, "speaker");
             server.start();
         }
@@ -81,14 +97,24 @@ public class SpeakerService extends Service {
     private static String readLine(InputStream in) throws Exception {
         ByteArrayOutputStream line = new ByteArrayOutputStream();
         for (int b; (b = in.read()) != -1 && b != '\n'; ) {
-            if (line.size() > 100) throw new Exception("header too long");
+            if (line.size() > 4000) throw new Exception("header too long");
             line.write(b);
         }
         return line.toString("UTF-8").trim();
     }
 
     private static void play(InputStream in, OutputStream out) throws Exception {
-        String[] header = readLine(in).split(" ");
+        String first = readLine(in);
+        if (first.startsWith("SHOW ")) {
+            shown = first.substring(5).replace("\\n", "\n");
+            out.write("ok\n".getBytes("UTF-8"));
+            return;
+        }
+        if (first.equals("LIGHT")) {
+            out.write((lux + "\n").getBytes("UTF-8"));
+            return;
+        }
+        String[] header = first.split(" ");
         if (header.length != 2 || !header[0].equals("PCM")) throw new Exception("bad header");
         int rate = Integer.parseInt(header[1]);
         if (rate < 8000 || rate > 48000) throw new Exception("bad rate");
