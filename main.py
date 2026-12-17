@@ -37,10 +37,11 @@ def speak(phrase):
 def play(zone):
     # Sound zones skip the model: play the file, or say the fallback until the file exists
     path = os.path.join(os.path.dirname(__file__), zone["sound"])
+    times = zone.get("repeat", 1)
     if os.path.exists(path):
-        subprocess.Popen(["afplay", path])
+        threading.Thread(target=lambda: [subprocess.run(["afplay", path]) for _ in range(times)], daemon=True).start()
     else:
-        voice.say(zone["phrase"], wait=False)
+        voice.say(" ".join([zone["phrase"]] * times), wait=False)
 
 
 latest = None

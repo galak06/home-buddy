@@ -121,6 +121,7 @@ ZONES = [
         "dwell": 1,
         "cooldown": 120,
         "sound": "sounds/meow.mp3",  # a cat sound for the dog; no model call
+        "repeat": 3,  # three meows, Gil's ask
         "phrase": "מיאו! מיאו!",  # said instead until sounds/meow.mp3 exists
     },
     {
