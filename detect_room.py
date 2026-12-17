@@ -85,7 +85,7 @@ def watch(get_frame):
         if room and room != config.ROOM:
             print(f"room: now in the {room} (was {config.ROOM}), restarting")
             save(room)
-            os.execv(sys.executable, [sys.executable] + sys.argv)  # every line is built with the room at start
+            os.execv(sys.executable, [sys.executable, "-u"] + sys.argv)  # every line is built with the room at start
 
 
 if __name__ == "__main__":
