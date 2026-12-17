@@ -61,6 +61,12 @@ def her_own_words(text, line):
     return bool(words) and sum(w in line for w in words) >= 0.6 * len(words)
 
 
+def name_only(text):
+    # Nothing but her name: noise often turns into exactly this, a real request has more words
+    words = [w for w in text.replace(",", " ").replace(".", " ").replace("?", " ").split()]
+    return len(words) <= 1
+
+
 def second_opinion(mlx_whisper, audio):
     # Starts the Whisper pass without the name hint in the background; the returned sure() gives its answer
     result = []
@@ -109,6 +115,8 @@ def listen(busy, on_wake, deaf=lambda: False):
                     import voice
                     if any(her_own_words(text, line) for _, line in voice.recent):
                         continue  # her own voice, also the echo after she stopped
+                    if name_only(text) and not sure():
+                        continue  # just "שרה" that the second pass didn't hear: noise. Free here, a paid model call otherwise
                     if busy():
                         if len(pending) >= MAX_PENDING:
                             continue
@@ -123,6 +131,7 @@ def listen(busy, on_wake, deaf=lambda: False):
 
 
 if __name__ == "__main__":
+    assert name_only(" שרה.") and name_only("שרה") and not name_only("שרה, מה השעה?")
     assert has_name(" שרה, מה שע?") and has_name("שרה איפה משקפיים") and has_name("היי סרה")
     assert not has_name("היא שרה בבית") and not has_name("ואני שרה שיר") and not has_name("השר אמר היום") and not has_name("שרון הגיע") and not has_name("מה נשמע היום בחדשות")
     assert her_own_words(" אני שרה, ואני כאן.", "היי, אני שרה, ואני כאן בשבילך")
