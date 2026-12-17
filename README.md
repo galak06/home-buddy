@@ -212,6 +212,15 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `config.py`, `profiles.py`: all settings and personalities
 - `notes/`: model research and review notes
 
+## Contributing
+
+`main` is protected: no direct pushes, also for the owner. Work on a branch, open a pull request, and merge it once the `checks` CI job passes (`.github/workflows/ci.yml`: `ruff check --select F .` and the self-checks that need no camera or mic). Run the same before pushing:
+
+```
+ruff check --select F . --exclude .venv
+for f in shopping door table zone memory phone mic; do .venv/bin/python $f.py; done
+```
+
 ## License
 
 MIT, see `LICENSE`. The animal sounds in `sounds/` keep their own licenses (`sounds/CREDITS.md`).

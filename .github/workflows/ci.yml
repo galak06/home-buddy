@@ -1,0 +1,24 @@
+# Runs on every pull request and on main: lint for real bugs, then the self-checks that need no camera, mic or Mac
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HOME_BUDDY_OPENROUTER_KEY: ci-placeholder  # never a real key: no check calls a model
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff numpy==2.4.6 opencv-python-headless
+      - name: Lint (undefined names, unused imports, real bugs only)
+        run: ruff check --select F .
+      - name: Self-checks
+        run: for f in shopping door table zone memory phone mic; do python $f.py; done
