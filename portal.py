@@ -17,6 +17,7 @@ import openrouter
 import profiles
 import shopping
 import spending
+import voice
 
 frame = None  # the annotated camera view; main.py sets it every frame
 status = lambda: {"talking": False, "people": 0}  # main.py replaces it with the live values
@@ -36,18 +37,29 @@ td{padding:3px 4px;border-bottom:1px solid #2a2a2a;direction:ltr;text-align:left
 button,select{background:#2f5d8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}
 button.x{background:none;color:#f88;padding:0 8px}.state{font-size:18px;font-weight:600}
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+input{background:#2a2a2a;color:#eee;border:0;border-radius:8px;padding:8px 10px;font-size:14px;flex:1;min-width:0}
+form{display:flex;gap:8px;margin-top:8px}button.quiet{background:#555}
+.bars{display:flex;gap:6px;align-items:flex-end;height:90px}.bar{flex:1;text-align:center;font-size:11px;color:#aaa}
+.bar div{background:#2f5d8a;border-radius:4px 4px 0 0;margin-bottom:4px}
+@media (max-width:800px){main{grid-template-columns:1fr}.box{max-height:none}}
 </style></head><body>
 <header><h1>שרה</h1><span id="models"></span></header>
 <main><div><img id="cam" alt="camera">
 <div class="box"><div class="controls"><span class="state" id="state"></span>
 <button onclick="post('/sleep')">לישון</button><button onclick="post('/wake')">להעיר</button>
+<button class="quiet" onclick="post('/quiet?minutes=60')">שקט לשעה</button>
 <select id="profile" onchange="post('/profile?name='+this.value)"></select></div>
-<div id="timers"></div></div></div>
-<div><div class="box"><h2>רשימת קניות</h2><div id="shopping"></div></div>
+<div id="timers"></div>
+<form onsubmit="send('/say', 'text', this); return false"><input name="v" placeholder="להגיד משהו בקול..."><button>תגידי</button></form></div>
+<div class="box"><h2>הוצאה ב-7 הימים האחרונים</h2><div class="bars" id="spend"></div></div></div>
+<div><div class="box"><h2>רשימת קניות</h2><div id="shopping"></div>
+<form onsubmit="send('/shopping/add', 'item', this); return false"><input name="v" placeholder="להוסיף לרשימה..."><button>+</button></form></div>
 <div class="box"><h2>שאלות ותשובות</h2><div id="talk"></div></div>
 <div class="box"><h2>קריאות למודלים</h2><table id="calls"></table></div></div></main>
 <script>
 async function post(url){ await fetch(url, {method:'POST'}); tick(); }
+function send(path, key, form){ const v = form.v.value.trim(); if (!v) return; form.v.value = '';
+  post(path + '?' + key + '=' + encodeURIComponent(v)); }
 async function tick(){
   const d = await (await fetch('/data.json')).json();
   const $ = id => document.getElementById(id);
@@ -62,6 +74,8 @@ async function tick(){
     : '<div class="t">ריקה</div>';
   $('talk').innerHTML = d.talk.map(x =>
     `<div class="line"><span class="t">${x.time}</span><b class="${x.who=='בן בית'?'them':'me'}">${x.who}:</b> ${x.text}</div>`).join('');
+  const top = Math.max(...d.spend.map(s => s.usd), 0.01);
+  $('spend').innerHTML = d.spend.map(s => `<div class="bar"><div style="height:${Math.round(60 * s.usd / top) + 2}px"></div>$${s.usd.toFixed(2)}<br>${s.day}</div>`).join('');
   $('calls').innerHTML = d.calls.map(c => `<tr><td>${c.time}</td><td>${c.model}</td><td>$${c.cost}</td></tr>`).join('');
 }
 tick(); setInterval(tick, 2000);
@@ -76,6 +90,10 @@ next();
 def state():
     s = status()
     mood = "😴 ישנה" if conversation.asleep.is_set() else "🗣 מדברת" if s["talking"] else "👂 מקשיבה"
+    if conversation.quiet_until > time.time():
+        mood += f" · שקט עד {time.strftime('%H:%M', time.localtime(conversation.quiet_until))}"
+    elif s.get("night"):
+        mood += " · שעות לילה (עונה רק לשם)"
     return f"{mood} · אנשים במצלמה: {s['people']}"
 
 
@@ -87,11 +105,14 @@ def data():
                 x = json.loads(line)
                 talk.append({"time": time.strftime("%d/%m %H:%M", time.localtime(x["t"])),
                              "who": html.escape(x["who"]), "text": html.escape(x["text"])})
-    calls = []
+    calls, per_day = [], {}
     if os.path.exists(openrouter.CALLS):
         with open(openrouter.CALLS) as f:
-            calls = [{"time": r["time"][5:], "model": html.escape(r["model"]), "cost": html.escape(r["cost_usd"] or "0")}
-                     for r in csv.DictReader(f)]
+            for r in csv.DictReader(f):
+                calls.append({"time": r["time"][5:], "model": html.escape(r["model"]), "cost": html.escape(r["cost_usd"] or "0")})
+                per_day[r["time"][:10]] = per_day.get(r["time"][:10], 0.0) + float(r["cost_usd"] or 0)
+    days = [time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400)) for i in range(6, -1, -1)]
+    spend = [{"day": d[8:10] + "/" + d[5:7], "usd": round(per_day.get(d, 0.0), 4)} for d in days]
     now = time.time()
     conversation.timers[:] = [t for t in conversation.timers if t[0] > now]
     timers = [{"label": html.escape(label or "טיימר"), "left": f"{int(end - now) // 60}:{int(end - now) % 60:02d}"}
@@ -102,7 +123,7 @@ def data():
     return {"models": [html.escape(m) for m in models], "state": state(), "profile": config.PROFILE,
             "profiles": list(profiles.PROFILES), "timers": timers,
             "shopping": [html.escape(i).replace("'", "&#39;") for i in shopping.items()],
-            "talk": talk[::-1][:60], "calls": calls[::-1][:40]}
+            "talk": talk[::-1][:60], "calls": calls[::-1][:40], "spend": spend}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -129,6 +150,15 @@ class Handler(BaseHTTPRequestHandler):
             print(f"portal: profile {config.PROFILE}")
         elif url.path == "/shopping/remove" and q.get("item"):
             shopping.remove(q["item"][0])
+        elif url.path == "/shopping/add" and q.get("item"):
+            shopping.add([q["item"][0].strip()[:60]])
+        elif url.path == "/quiet" and q.get("minutes", [""])[0].isdigit():
+            conversation.quiet_until = time.time() + int(q["minutes"][0]) * 60
+            print(f"portal: quiet for {q['minutes'][0]} min")
+        elif url.path == "/say" and q.get("text"):
+            text = q["text"][0].strip()[:200]
+            memory.add("עוזר", text)
+            threading.Thread(target=voice.speak, args=(text,), daemon=True).start()
         else:
             return self.send_error(404)
         self.send(b"ok", "text/plain")
@@ -143,18 +173,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(503)
             ok, jpg = cv2.imencode(".jpg", cv2.resize(frame, None, fx=0.5, fy=0.5), [cv2.IMWRITE_JPEG_QUALITY, 75])
             self.send(jpg.tobytes(), "image/jpeg")
-        elif self.path == "/stream":
-            self.send_response(200)
-            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=f")
-            self.end_headers()
-            try:
-                while True:
-                    if frame is not None:
-                        ok, jpg = cv2.imencode(".jpg", cv2.resize(frame, None, fx=0.5, fy=0.5))
-                        self.wfile.write(b"--f\r\nContent-Type: image/jpeg\r\n\r\n" + jpg.tobytes() + b"\r\n")
-                    time.sleep(0.2)
-            except (BrokenPipeError, ConnectionResetError):
-                pass  # the browser tab closed
         else:
             self.send_error(404)
 
@@ -179,7 +197,11 @@ if __name__ == "__main__":
     post("/sleep"); assert "ישנה" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
     post("/wake"); assert "מקשיבה" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
     post("/profile?name=savta"); assert config.PROFILE == "savta"
-    assert b"image/jpeg" in urllib.request.urlopen(base + "/stream").read(200)
+    post("/quiet?minutes=60"); assert "שקט עד" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
+    post("/quiet?minutes=0")
+    shopping.FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".shopping_selfcheck.txt"); shopping.clear()
+    post("/shopping/add?item=" + urllib.parse.quote("חלב")); assert shopping.items() == ["חלב"]; shopping.clear()
+    assert len(json.load(urllib.request.urlopen(base + "/data.json"))["spend"]) == 7
     assert urllib.request.urlopen(base + "/frame.jpg?1").read(3) == b"\xff\xd8\xff"
     s.shutdown()
     print("portal self-check ok")
