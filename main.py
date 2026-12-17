@@ -12,6 +12,7 @@ import config
 import profiles
 import spending
 import conversation
+import detect_room
 import door
 import table
 import wake
@@ -244,6 +245,7 @@ def main():
         threading.Thread(target=wake.listen, args=(busy, wake_up, conversation.listening.is_set), daemon=True).start()
     print("Home buddy is watching...")
 
+    threading.Thread(target=detect_room.watch, args=(lambda: latest,), daemon=True).start()
     while True:
         frame = latest
         if frame is None:
