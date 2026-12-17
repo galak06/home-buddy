@@ -99,7 +99,7 @@ def to_wav(chunks, rate):
 
 def reply(history, audio):
     content = [
-        {"type": "text", "text": vision.now_text() + "\n" + shopping.prompt() + "\nהשיחה עד עכשיו:\n" + "\n".join(history)},
+        {"type": "text", "text": vision.now_text() + "\n" + memory.prompt() + "\n" + shopping.prompt() + "\nהשיחה עד עכשיו:\n" + "\n".join(history)},
         {"type": "input_audio", "input_audio": {"data": base64.b64encode(audio).decode(), "format": "wav"}},
     ]
     body = {
@@ -154,15 +154,32 @@ def ignored_once(answered):
         print(f"  (ignored {config.IGNORED_LIMIT} times: quiet for {config.IGNORED_PAUSE_SECONDS // 60} min)")
 
 
+last_talk = {"history": [], "ended": 0.0}  # the previous conversation, picked up again if it was recent
+
+
 def talk(first_line, first_audio=None, must_hear=None):
+    # A conversation soon after the last one goes on from it, so "and what about tomorrow?" still makes sense
+    recent = time.time() - last_talk["ended"] < config.CONTEXT_MINUTES * 60
+    history = list(last_talk["history"][-20:]) if recent else []
+    if history:
+        history.append("(השיחה ממשיכה אחרי הפסקה קצרה)")
+    said = sum(line.startswith("בן בית:") for line in history)
+    try:
+        _talk(history, first_line, first_audio, must_hear)
+    finally:
+        if sum(line.startswith("בן בית:") for line in history) > said:  # only real exchanges, not noise or false wakes
+            last_talk.update(history=history, ended=time.time())
+
+
+def _talk(history, first_line, first_audio, must_hear):
     # Say the opening line, then go back and forth until they stop answering.
     # With first_audio (someone called her by name), answer what they said instead of opening.
     if first_audio is None:
-        history = [f"עוזר: {first_line}"]
+        history.append(f"עוזר: {first_line}")
         speak_and_wait(first_line)
     else:
         # neutral on purpose: "someone called you" made the model hear her name in plain noise (2 of 4 tries)
-        history = [f"(הקלטה מה{ROOM}. ייתכן שלא פנו אלייך בכלל: תמלל רק מה שבאמת נאמר)"]
+        history.append(f"(הקלטה מה{ROOM}. ייתכן שלא פנו אלייך בכלל: תמלל רק מה שבאמת נאמר)")
     for turn in range(config.MAX_TURNS):
         audio = first_audio if turn == 0 and first_audio is not None else record()
         if audio is None:

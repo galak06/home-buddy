@@ -33,6 +33,7 @@ VISION_MODEL = "anthropic/claude-haiku-5.5"
 
 # Talking back: after a line is spoken it listens on the Mac mic and answers.
 TALK_MODEL = "google/gemini-3.8-flash"  # hears the audio and writes the reply; picked in an A/B for funnier lines
+CONTEXT_MINUTES = 15  # a new conversation within this time continues the last one instead of starting fresh
 MAX_TURNS = 10  # answers per conversation; it ends sooner if they stop answering or say goodbye
 LISTEN_SECONDS = 8  # how long to wait for someone to start talking
 SILENCE_SECONDS = 0.8  # quiet that ends their answer

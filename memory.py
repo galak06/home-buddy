@@ -25,7 +25,7 @@ def add(who, text):
             f.write(json.dumps({"t": time.time(), "who": who, "text": text}, ensure_ascii=False) + "\n")
 
 
-def today(n=8):
+def today(n=20):
     # The last n lines from today only (a new day starts fresh)
     if not os.path.exists(LOG):
         return []

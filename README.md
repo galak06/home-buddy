@@ -102,6 +102,10 @@ A day of normal family use costs a few cents. Any model on openrouter.ai can be 
 
 **Privacy either way:** only short moments are sent (a frame when someone is in a zone, a few seconds of audio after her name), faces are blurred first, and every request asks the provider for zero data retention and no training.
 
+## Conversation context
+
+A new conversation within `CONTEXT_MINUTES` (15) of the last one picks it up again ("שרה, כמה זה 2 ועוד 2?" ... "ועוד 3?" still works). Every reply also sees what was said today (memory.jsonl, last 20 lines, kept 2 days on the Mac).
+
 ## When she stays quiet
 
 She speaks on her own only when it fits; her name always works.
