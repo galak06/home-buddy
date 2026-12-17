@@ -13,7 +13,7 @@ Her name is **שרה** (`config.NAME`). Say it any time ("שרה, מה השעה?
 1. On the phone: install **IP Webcam** (by Pavel Khlebovich) from Google Play, turn on **Audio mode** and **Prevent going to sleep**, and tap **Start server**.
 2. On the Mac:
    ```
-   git clone <this repo> home-buddy && cd home-buddy
+   git clone https://github.com/galak06/home-buddy.git && cd home-buddy
    ./setup.sh
    ```
    It installs the packages, asks for the phone address and your OpenRouter key (saved only in `.env`), and puts a **Sara** app on the desktop.
