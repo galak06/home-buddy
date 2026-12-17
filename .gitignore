@@ -8,6 +8,7 @@ calls.csv
 shopping.txt
 .shopping_selfcheck.txt
 sara.log
+sara.log.1
 sara.pid
 android/build/
 android/*.apk
