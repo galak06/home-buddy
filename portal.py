@@ -43,7 +43,7 @@ form{display:flex;gap:8px;margin-top:8px}button.quiet{background:#555}
 .bar div{background:#2f5d8a;border-radius:4px 4px 0 0;margin-bottom:4px}
 @media (max-width:800px){main{grid-template-columns:1fr}.box{max-height:none}}
 </style></head><body>
-<header><h1>שרה</h1><span id="models"></span></header>
+<header><h1>שרה</h1><span class="pill" id="room"></span><span id="models"></span></header>
 <main><div><img id="cam" alt="camera">
 <div class="box"><div class="controls"><span class="state" id="state"></span>
 <button onclick="post('/sleep')">לישון</button><button onclick="post('/wake')">להעיר</button>
@@ -65,6 +65,7 @@ async function tick(){
   const $ = id => document.getElementById(id);
   $('models').innerHTML = d.models.map(m => `<span class="pill">${m}</span>`).join(' ');
   $('state').textContent = d.state;
+  $('room').textContent = '📍 ' + d.room;
   const sel = $('profile');
   if (document.activeElement !== sel)
     sel.innerHTML = d.profiles.map(p => `<option ${p==d.profile?'selected':''}>${p}</option>`).join('');
@@ -121,7 +122,7 @@ def data():
     models = [f"ראייה: {config.VISION_MODEL}", f"שיחה: {config.TALK_MODEL}", f"קול: {config.TTS_MODEL}",
               f"השם: {config.WAKE_MODEL} (מקומי)", f"הוצאה: ${spent:.2f} מתוך ${config.SPEND_LIMIT_USD}"]
     return {"models": [html.escape(m) for m in models], "state": state(), "profile": config.PROFILE,
-            "profiles": list(profiles.PROFILES), "timers": timers,
+            "profiles": list(profiles.PROFILES), "timers": timers, "room": config.ROOM,
             "shopping": [html.escape(i).replace("'", "&#39;") for i in shopping.items()],
             "talk": talk[::-1][:60], "calls": calls[::-1][:40], "spend": spend}
 
@@ -195,6 +196,7 @@ if __name__ == "__main__":
     post = lambda path: urllib.request.urlopen(urllib.request.Request(base + path, method="POST")).read()
     assert "שרה" in urllib.request.urlopen(base + "/").read().decode()
     post("/sleep"); assert "ישנה" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
+    assert json.load(urllib.request.urlopen(base + "/data.json"))["room"] == config.ROOM
     post("/wake"); assert "מקשיבה" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
     post("/profile?name=savta"); assert config.PROFILE == "savta"
     post("/quiet?minutes=60"); assert "שקט עד" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
