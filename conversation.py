@@ -119,6 +119,8 @@ def reply(history, audio):
         "max_tokens": 2000,
         "reasoning": {"effort": "low"},
         "response_format": {"type": "json_object"},
+        # zero retention stays: order only picks among the providers that keep nothing
+        "provider": {"zdr": True, "data_collection": "deny", "order": config.TALK_PROVIDERS},
     }
     return openrouter.chat_json(body)
 

@@ -165,7 +165,7 @@ def table_check():
         speak(line)
 
 
-def wake_up(audio, sure=False):
+def wake_up(audio, sure=lambda: False):
     # Someone said her name: take the mic now (so the listener stops) and answer in a thread
     if not talking.acquire(blocking=False):
         return
@@ -177,7 +177,7 @@ def wake_up(audio, sure=False):
     def run():
         try:
             # the talk model often drops the name from its transcript: when the Mac heard it for sure, any real words will do
-            conversation.talk(None, first_audio=audio, must_hear=lambda heard: wake.has_name(heard) or (sure and heard.strip()))
+            conversation.talk(None, first_audio=audio, must_hear=lambda heard: wake.has_name(heard) or (sure() and heard.strip()))
         finally:
             talking.release()
     threading.Thread(target=run, daemon=True).start()

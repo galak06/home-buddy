@@ -32,6 +32,8 @@ SPEND_LIMIT_USD = 5
 VISION_MODEL = "anthropic/claude-haiku-5.5"
 
 # Talking back: after a line is spoken it listens on the Mac mic and answers.
+# Google's priority tier answers in 2-5 s; the default tier sometimes takes 10-50 s. About 1.8x the price.
+TALK_PROVIDERS = ["google-vertex/global/priority", "google-vertex/global"]
 TALK_MODEL = "google/gemini-3.8-flash"  # hears the audio and writes the reply; picked in an A/B for funnier lines
 CONTEXT_MINUTES = 15  # a new conversation within this time continues the last one instead of starting fresh
 MAX_TURNS = 10  # answers per conversation; it ends sooner if they stop answering or say goodbye

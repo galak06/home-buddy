@@ -50,6 +50,7 @@ def phrases(busy):
             chunks, quiet = [], 0.0
 
 
+whisper_lock = threading.Lock()  # one Whisper at a time on the GPU
 pending = []  # (wav, sure) of instructions said while she was busy, oldest first
 MAX_PENDING = 3
 
@@ -58,6 +59,17 @@ def her_own_words(text, line):
     # The mic hears her voice too: a phrase mostly made of the words she was just saying is her, not a person
     words = [w for w in text.replace(",", " ").replace(".", " ").split() if len(w) > 1]
     return bool(words) and sum(w in line for w in words) >= 0.6 * len(words)
+
+
+def second_opinion(mlx_whisper, audio):
+    # Starts the Whisper pass without the name hint in the background; the returned sure() gives its answer
+    result = []
+    def run():
+        with whisper_lock:
+            result.append(has_name(mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he")["text"]))
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return lambda: t.join(30) or bool(result and result[0])
 
 
 def drain(busy, on_wake):
@@ -87,11 +99,13 @@ def listen(busy, on_wake, deaf=lambda: False):
         try:
             for chunks, rate in phrases(deaf):
                 audio = to_16k(chunks, rate)
-                text = mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he",
-                                               initial_prompt=config.NAME)["text"]  # the hint makes it spell her name right
+                with whisper_lock:
+                    text = mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he",
+                                                   initial_prompt=config.NAME)["text"]  # the hint makes it spell her name right
                 if has_name(text):
-                    # the hint also invents her name in noise; heard again without it = surely said
-                    sure = has_name(mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he")["text"])
+                    # the hint also invents her name in noise; heard again without it = surely said.
+                    # That second pass runs while the talk model already works: sure() waits for it only then.
+                    sure = second_opinion(mlx_whisper, audio)
                     import voice
                     if any(her_own_words(text, line) for _, line in voice.recent):
                         continue  # her own voice, also the echo after she stopped
@@ -101,7 +115,7 @@ def listen(busy, on_wake, deaf=lambda: False):
                         print(f"wake: {text.strip()} (waits in line)")
                         pending.append((conversation.to_wav(chunks, rate), sure))
                         continue
-                    print(f"wake: {text.strip()}{' (sure)' if sure else ''}")
+                    print(f"wake: {text.strip()}")
                     on_wake(conversation.to_wav(chunks, rate), sure)
         except Exception as e:
             print(f"wake: mic lost ({e}), retrying")

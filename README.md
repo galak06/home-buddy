@@ -114,6 +114,14 @@ By default she talks through the Mac's speakers. The small **Sara speaker** Andr
 
 If the phone app can't be reached she falls back to the Mac's speakers. Tested on a Galaxy S10+ (Android 12). On Samsung, set Settings, Apps, Sara speaker, Battery to **Unrestricted** so it is not stopped at night, and open the app once after the phone restarts.
 
+## Speed
+
+`python bench.py 5` times one answer step by step with a test phrase, without playing anything (about $0.005 a run). Measured 2026-12-17, until her first sound after you stop talking: **6.4 s median, 12.5 s worst** before, **4.6 s median, 5.0 s worst** after two changes:
+- The talk model goes to Google's priority tier first (`TALK_PROVIDERS`): same model and the same zero-retention rule, but no 10-50 s waits. It costs about 1.8x per answer (about $0.0016 instead of $0.0009).
+- The second local name check runs while the talk model already works, instead of before it.
+
+Where the rest goes: 0.8 s waiting for silence, 0.6 s local name check, 2.5 s talk model, 0.7 s until the voice starts. Keep-alive connections were measured and not worth it (the TLS handshake is 0.03-0.1 s).
+
 ## Moving her to another room
 
 Move the phone and she notices: when the picture changes and stays changed, she asks the vision model which room it is (a tiny, face-blurred frame, about $0.0002). Two matching answers in a row save the new `ROOM` in `.env` and restart her in it, in about 45 seconds. The portal shows the room at the top (📍). The door and table boxes in `config.py` are not per room yet: after a move, mark them again or put them in an empty corner.
@@ -177,6 +185,7 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `portal.py`: the web page (self-check: run the file)
 - `detect_room.py`: guesses the room from one tiny camera frame, and while she runs notices a move and switches rooms (self-check: run the file)
 - `openrouter.py`, `spending.py`: API calls, cost log and spending cap
+- `bench.py`: times each step of one answer
 - `config.py`, `profiles.py`: all settings and personalities
 - `notes/`: model research and review notes
 
