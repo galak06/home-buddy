@@ -29,7 +29,7 @@ The steps below are the same setup by hand, with more detail.
    - **Audio mode**: enabled (she listens through the phone mic).
    - **Video resolution**: 1920x1080 is enough.
    - Turn on **Prevent going to sleep** and keep the phone on its charger.
-3. Tap **Start server**. The screen shows an address like `http://192.168.1.218:8080`.
+3. Tap **Start server**. The screen shows an address like `http://192.168.1.20:8080`.
 4. In your router, give the phone a fixed (reserved) IP, so the address never changes.
 5. Mount the phone where it sees the kitchen. If the picture is sideways or upside down, fix it in the app (**Video orientation**).
 6. Put the address in `.env` (setup.sh does this): `PHONE_ADDRESS=http://<phone address>:8080`.

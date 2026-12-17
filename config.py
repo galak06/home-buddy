@@ -11,7 +11,7 @@ def _env(name, default):
     return os.environ.get(name, default)
 
 
-PHONE = _env("PHONE_ADDRESS", "http://192.168.1.218:8080")  # IP Webcam app on the Android phone
+PHONE = _env("PHONE_ADDRESS", "http://192.168.1.20:8080")  # IP Webcam app on the Android phone
 CAMERA_URL = PHONE + "/video"
 
 THRESHOLD = 0.5
