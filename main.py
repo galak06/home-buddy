@@ -267,6 +267,9 @@ def main():
                 break
             continue
 
+        if phone.still():  # the phone's own motion detection: nothing moved, so the scene is as before
+            time.sleep(0.5)
+            continue
         found = detect(model, frame)
 
         person_boxes = [box for kind, _, box in found if kind == "person"]

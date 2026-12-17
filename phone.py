@@ -28,10 +28,32 @@ def check():
     global caps
     try:
         answer = command("CAPS")
-        caps = set(answer.split()) if answer else {"speaker"}
+        caps = (set(answer.split()) if answer else {"speaker"}) | (caps & {"motion"})  # motion comes from IP Webcam, not the app
     except OSError:
         caps = set()
     return caps
+
+
+moved_at = 0.0  # last time IP Webcam's own motion detection saw movement
+
+
+def motion():
+    # IP Webcam's motion sensor, when the app provides it (it needs motion detection and data logging on there).
+    # Returns True/False, or None when the phone does not report motion: then the Mac detects every frame as before.
+    import json
+    import urllib.request
+    try:
+        with urllib.request.urlopen(config.PHONE + "/sensors.json?sense=motion_active", timeout=3) as r:
+            data = json.load(r).get("motion_active", {}).get("data") or []
+        return bool(data[-1][1][0]) if data else None
+    except (OSError, ValueError, IndexError, TypeError):
+        return None
+
+
+def still():
+    # Nothing moved for a minute by the phone's own detection: the Mac can skip its detection model.
+    # Without phone motion support this is never True, so the old way (detect every frame) stays.
+    return "motion" in caps and time.time() - moved_at > 60
 
 
 def dark():
@@ -49,11 +71,18 @@ def screen_text(state, timers, items):
 
 def run(state):
     """Keeps the phone screen in step with state() -> text, and reads the light every 30 s, if the app can."""
-    global lux
+    global lux, moved_at
     shown, sent, light_at, checked = None, 0.0, 0.0, 0.0
     while True:
         try:
-            if time.time() - checked > 60:  # the app may be updated or restarted: ask again every minute
+            moving = motion()
+            if moving is None:
+                caps.discard("motion")  # stopped reporting: back to detecting every frame at once
+            else:
+                caps.add("motion")
+                if moving:
+                    moved_at = time.time()
+            if config.PHONE_SPEAKER and time.time() - checked > 60:  # the app may be updated or restarted: ask again
                 check()
                 checked = time.time()
             if "screen" in caps:
@@ -70,8 +99,8 @@ def run(state):
 
 
 def start(state):
-    if config.PHONE_SPEAKER:
-        threading.Thread(target=run, args=(state,), daemon=True).start()
+    # always: motion comes from IP Webcam, with or without the speaker app
+    threading.Thread(target=run, args=(state,), daemon=True).start()
 
 
 if __name__ == "__main__":
@@ -80,6 +109,9 @@ if __name__ == "__main__":
     assert dark()
     caps = {"speaker"}
     assert not dark()  # no light sensor in this app version: never dark
+    assert not still()  # no phone motion support: the Mac keeps detecting every frame
+    caps, moved_at = {"motion"}, time.time() - 120
+    assert still()
     lux, caps = -1.0, {"light"}
     assert not dark()
     print("phone self-check ok")
