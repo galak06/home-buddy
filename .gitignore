@@ -9,3 +9,5 @@ shopping.txt
 .shopping_selfcheck.txt
 sara.log
 sara.pid
+android/build/
+android/*.apk

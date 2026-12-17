@@ -40,6 +40,9 @@ SILENCE_SECONDS = 0.8  # quiet that ends their answer
 MAX_ANSWER_SECONDS = 12
 MIC = "phone"  # "phone" = IP Webcam mic in the kitchen, "mac" = the Mac's built-in mic
 PHONE_AUDIO_URL = PHONE + "/audio.wav"
+# "1" = her voice plays from the phone (the Sara speaker app in android/), else from the Mac's speakers
+PHONE_SPEAKER = _env("PHONE_SPEAKER", "") == "1"
+PHONE_SPEAKER_PORT = 8081
 SPEECH_LEVEL = 60  # minimum voice-band loudness that counts as talking (quiet kitchen ~15-28, a voice 50-150)
 SPEECH_OVER_NOISE = 3.0  # talking = this many times louder than the room noise; raise if it reacts to noise
 

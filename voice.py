@@ -1,8 +1,10 @@
 import base64
 import json
+import socket
 import subprocess
 import threading
 import time
+import urllib.parse
 import urllib.request
 
 import sounddevice as sd
@@ -61,6 +63,39 @@ def speak(text):
         _speaking(-1)
 
 
+class PhoneSpeaker:
+    """Streams 16-bit mono samples to the Sara speaker app; leaving waits until the phone has played them."""
+
+    def __init__(self, rate):
+        host = urllib.parse.urlparse(config.PHONE).hostname
+        self.sock = socket.create_connection((host, config.PHONE_SPEAKER_PORT), timeout=3)
+        self.sock.settimeout(30)
+        self.sock.sendall(f"PCM {rate}\n".encode())
+
+    def write(self, data):
+        self.sock.sendall(data)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            self.sock.shutdown(socket.SHUT_WR)
+            self.sock.recv(16)  # "done": the phone played the last sample
+        finally:
+            self.sock.close()
+
+
+def output(rate=24000):
+    # The phone's speaker when it is set and reachable, else the Mac's
+    if config.PHONE_SPEAKER:
+        try:
+            return PhoneSpeaker(rate)
+        except OSError as e:
+            print(f"  phone speaker unreachable ({e}), using the Mac")
+    return sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16")
+
+
 def _speak(text):
     try:
         body = {
@@ -76,9 +111,7 @@ def _speak(text):
             ],
         }
         usage = None
-        with urllib.request.urlopen(openrouter.request(body), timeout=30) as resp, sd.RawOutputStream(
-            samplerate=24000, channels=1, dtype="int16"
-        ) as out:
+        with urllib.request.urlopen(openrouter.request(body), timeout=30) as resp, output() as out:
             for line in resp:
                 line = line.decode().strip()
                 if not line.startswith("data:") or line.endswith("[DONE]"):
@@ -93,3 +126,20 @@ def _speak(text):
     except Exception as e:
         print(f"  AI voice failed ({e}), using say")
         say(text)
+
+
+if __name__ == "__main__":
+    # The phone protocol against a fake phone on this Mac: header, samples, then "done"
+    got = []
+    server = socket.create_server(("127.0.0.1", 0))
+    def phone():
+        conn, _ = server.accept()
+        got.append(conn.makefile("rb").read())
+        conn.sendall(b"done\n")
+        conn.close()
+    threading.Thread(target=phone, daemon=True).start()
+    config.PHONE, config.PHONE_SPEAKER_PORT = "http://127.0.0.1:8080", server.getsockname()[1]
+    with PhoneSpeaker(24000) as out:
+        out.write(b"\x01\x02\x03\x04")
+    assert got == [b"PCM 24000\n\x01\x02\x03\x04"], got
+    print("voice self-check ok")

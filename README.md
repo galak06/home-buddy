@@ -102,6 +102,18 @@ A day of normal family use costs a few cents. Any model on openrouter.ai can be 
 
 **Privacy either way:** only short moments are sent (a frame when someone is in a zone, a few seconds of audio after her name), faces are blurred first, and every request asks the provider for zero data retention and no training.
 
+## Her voice from the phone (optional)
+
+By default she talks through the Mac's speakers. The small **Sara speaker** Android app (in `android/`, about 150 lines of Java) plays her voice from the phone instead, so it comes from where the camera is. It runs next to IP Webcam and listens on port 8081 on your home Wi-Fi.
+
+1. Build it (needs Java 17 and the Android command-line tools; no Android Studio):
+   `brew install openjdk@17 && brew install --cask android-commandlinetools && sdkmanager "platforms;android-36" "build-tools;36.0.0"`, then `./android/build.sh`
+2. On the phone: Settings, About phone, tap Build number 7 times; then Developer options, Wireless debugging on, Pair device with pairing code.
+3. On the Mac: `adb pair <ip:port> <code>`, then `adb connect <ip:port shown under Wireless debugging>`, then `./android/build.sh install`
+4. Open **Sara speaker** on the phone once (allow notifications), and add `PHONE_SPEAKER=1` to `.env`.
+
+If the phone app can't be reached she falls back to the Mac's speakers.
+
 ## Conversation context
 
 A new conversation within `CONTEXT_MINUTES` (15) of the last one picks it up again ("שרה, כמה זה 2 ועוד 2?" ... "ועוד 3?" still works). Every reply also sees what was said today (memory.jsonl, last 20 lines, kept 2 days on the Mac).
