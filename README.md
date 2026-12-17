@@ -114,6 +114,10 @@ By default she talks through the Mac's speakers. The small **Sara speaker** Andr
 
 If the phone app can't be reached she falls back to the Mac's speakers. Tested on a Galaxy S10+ (Android 12). On Samsung, set Settings, Apps, Sara speaker, Battery to **Unrestricted** so it is not stopped at night, and open the app once after the phone restarts.
 
+## She learns how you talk
+
+What the people at home say to her is kept on the Mac for 30 days (`memory.jsonl`); her own lines only for 2. Each answer sees the latest 40 of their sentences and copies their words, slang and tone, without quoting them. Delete `memory.jsonl` to start fresh.
+
 ## Speed
 
 `python bench.py 5` times one answer step by step with a test phrase, without playing anything (about $0.005 a run). Measured 2026-12-17, until her first sound after you stop talking: **6.4 s median, 12.5 s worst** before, **4.6 s median, 5.0 s worst** after two changes:
