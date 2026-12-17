@@ -35,13 +35,22 @@ img{width:100%;border-radius:8px;background:#000}h2{font-size:15px;margin:0 0 8p
 .line{padding:6px 0;border-bottom:1px solid #2a2a2a;font-size:14px}.t{color:#888;font-size:12px;margin-left:8px}
 .me{color:#7fc7ff}.them{color:#ffd27f}table{width:100%;font-size:12px;border-collapse:collapse}
 td{padding:3px 4px;border-bottom:1px solid #2a2a2a;direction:ltr;text-align:left}
-button,select{background:#2f5d8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}
-button.x{background:none;color:#f88;padding:0 8px}.state{font-size:18px;font-weight:600;margin-bottom:10px;min-height:24px}
+button,select{background:#2a2a2a;color:#eee;border:1px solid #3a3a3a;border-radius:10px;padding:0 14px;min-height:44px;font:inherit;font-size:14px;cursor:pointer;transition:background .15s,border-color .15s,opacity .15s,transform .08s}
+button:hover,select:hover{background:#333}button:active{transform:scale(.97)}button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #7fc7ff;outline-offset:2px}
+button.primary,button.icon{background:#2f5d8a;border-color:#3d75ab;color:#fff;font-weight:600}button.primary:hover,button.icon:hover{background:#386da1}
+button.icon{width:44px;padding:0;font-size:20px}
+button.toggle[aria-pressed=true]{background:#3d311a;border-color:#d99a26;color:#ffd27f}
+button.toggle.sleep[aria-pressed=true]{background:#27223d;border-color:#8b78d6;color:#d5caff}
+.say{padding-top:10px;border-top:1px solid #2a2a2a}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(12px);background:#222;border:1px solid #4caf50;color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+button.x{background:none;border:0;color:#f88;min-height:36px;min-width:36px;padding:0 6px}.state{font-size:18px;font-weight:600;margin-bottom:10px;min-height:24px}
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-input{background:#2a2a2a;color:#eee;border:0;border-radius:8px;padding:8px 10px;font-size:14px;flex:1;min-width:0}
-form{display:flex;gap:8px;margin-top:8px}button.quiet{background:#555}
+input{background:#222;color:#eee;border:1px solid #3a3a3a;border-radius:10px;padding:0 12px;min-height:44px;font:inherit;font-size:14px;flex:1;min-width:0}
+form{display:flex;gap:8px;margin-top:8px}
 .mic{display:inline-flex;gap:8px;align-items:center}#micText{display:inline-block;min-width:150px}
-button{min-width:96px}.meter{width:90px;height:8px;background:#333;border-radius:4px;overflow:hidden}
+button.toggle{min-width:110px}.meter{width:90px;height:8px;background:#333;border-radius:4px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:#4caf50;transition:width .15s}
 .bars{display:flex;gap:6px;align-items:flex-end;height:90px}.bar{flex:1;text-align:center;font-size:11px;color:#aaa}
 .bar div{background:#2f5d8a;border-radius:4px 4px 0 0;margin-bottom:4px}
@@ -49,27 +58,38 @@ button{min-width:96px}.meter{width:90px;height:8px;background:#333;border-radius
 </style></head><body>
 <header><h1>שרה</h1><span class="pill" id="room"></span><span class="pill mic" id="mic"><span id="micText">🎤</span><span class="meter"><i id="micBar"></i></span></span><span id="models"></span></header>
 <main><div><img id="cam" alt="camera">
-<div class="box"><div class="state" id="state"></div><div class="controls">
-<button onclick="post('/sleep')">לישון</button><button onclick="post('/wake')">להעיר</button>
-<button class="quiet" id="quiet" onclick="post(this.dataset.on ? '/quiet?minutes=0' : '/quiet?minutes=60')">שקט לשעה</button>
-<select id="profile" onchange="post('/profile?name='+this.value)"></select></div>
+<div class="box"><div class="state" id="state"></div><div class="controls" role="group" aria-label="מצב ודמות">
+<button type="button" class="toggle sleep" id="sleepBtn" aria-pressed="false" onclick="post(this.dataset.on ? '/wake' : '/sleep', this, this.dataset.on ? 'התעוררה' : 'הלכה לישון')">לישון</button>
+<button type="button" class="toggle" id="quiet" aria-pressed="false" onclick="post(this.dataset.on ? '/quiet?minutes=0' : '/quiet?minutes=60', this, this.dataset.on ? 'השקט בוטל' : 'שקט לשעה')">שקט לשעה</button>
+<select id="profile" aria-label="דמות" onchange="post('/profile?name='+encodeURIComponent(this.value), this, 'הדמות עודכנה')"></select></div>
 <div id="timers"></div>
-<form onsubmit="send('/say', 'text', this); return false"><input name="v" placeholder="להגיד משהו בקול..."><button>תגידי</button></form></div>
+<form class="say" onsubmit="send('/say', 'text', this, 'נשלח'); return false"><input name="v" aria-label="טקסט שהיא תגיד" placeholder="להגיד משהו בקול..."><button class="primary">תגידי</button></form></div>
 <div class="box"><h2>הוצאה ב-7 הימים האחרונים</h2><div class="bars" id="spend"></div></div></div>
 <div><div class="box"><h2>רשימת קניות</h2><div id="shopping"></div>
-<form onsubmit="send('/shopping/add', 'item', this); return false"><input name="v" placeholder="להוסיף לרשימה..."><button>+</button></form></div>
+<form onsubmit="send('/shopping/add', 'item', this, 'נוסף לרשימה'); return false"><input name="v" aria-label="פריט לרשימה" placeholder="להוסיף לרשימה..."><button class="icon" aria-label="להוסיף">+</button></form></div>
 <div class="box"><h2>שאלות ותשובות</h2><div id="talk"></div></div>
 <div class="box"><h2>קריאות למודלים</h2><table id="calls"></table></div></div></main>
 <script>
-async function post(url){ await fetch(url, {method:'POST'}); tick(); }
-function send(path, key, form){ const v = form.v.value.trim(); if (!v) return; form.v.value = '';
-  post(path + '?' + key + '=' + encodeURIComponent(v)); }
+let toastTimer;
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.style.borderColor = msg.startsWith('⚠') ? '#e53935' : '#4caf50';
+  t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1400); }
+async function post(url, el, msg){
+  if (el) el.disabled = true;  // no double clicks while the request is on its way
+  try { const r = await fetch(url, {method:'POST'}); if (msg) toast(r.ok ? '✓ ' + msg : '⚠ לא הצליח'); }
+  catch (e) { toast('⚠ אין חיבור לשרה'); }
+  finally { if (el) el.disabled = false; }
+  tick(); }
+function send(path, key, form, msg){ const v = form.v.value.trim(); if (!v) return; form.v.value = '';
+  post(path + '?' + key + '=' + encodeURIComponent(v), form.querySelector('button'), msg); }
 async function tick(){
   const d = await (await fetch('/data.json')).json();
   const $ = id => document.getElementById(id);
   $('models').innerHTML = d.models.map(m => `<span class="pill">${m}</span>`).join(' ');
   $('state').textContent = d.state;
-  const q = $('quiet'); q.dataset.on = d.quiet ? '1' : ''; q.textContent = d.quiet ? 'לבטל שקט' : 'שקט לשעה';
+  const toggle = (id, on, onText, offText) => { const b = $(id); b.dataset.on = on ? '1' : '';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = on ? onText : offText; };
+  toggle('sleepBtn', d.asleep, '😴 להעיר', 'לישון');
+  toggle('quiet', d.quiet, '🔕 לבטל שקט', 'שקט לשעה');
   $('room').textContent = '📍 ' + d.room;
   const sel = $('profile');
   if (document.activeElement !== sel)
@@ -104,7 +124,7 @@ const cam = document.getElementById('cam');
 function next(){ const n = new Image(); n.onload = () => { cam.src = n.src; setTimeout(next, 250); };
   n.onerror = () => setTimeout(next, 2000); n.src = '/frame.jpg?' + Date.now(); }
 next();
-</script></body></html>"""
+</script><div id="toast" class="toast" role="status" aria-live="polite"></div></body></html>"""
 
 
 def state():
@@ -141,7 +161,7 @@ def data():
     models = [f"ראייה: {config.VISION_MODEL}", f"שיחה: {config.TALK_MODEL}", f"קול: {config.TTS_MODEL}",
               f"השם: {config.WAKE_MODEL} (מקומי)", f"הוצאה: ${spent:.2f} מתוך ${config.SPEND_LIMIT_USD}"]
     return {"models": [html.escape(m) for m in models], "state": state(), "profile": config.PROFILE,
-            "profiles": list(profiles.PROFILES), "timers": timers, "room": config.ROOM, "quiet": conversation.quiet_until > time.time(),
+            "profiles": list(profiles.PROFILES), "timers": timers, "room": config.ROOM, "quiet": conversation.quiet_until > time.time(), "asleep": conversation.asleep.is_set(),
             "shopping": [html.escape(i).replace("'", "&#39;") for i in shopping.items()],
             "talk": talk[::-1][:60], "calls": calls[::-1][:40], "spend": spend}
 
