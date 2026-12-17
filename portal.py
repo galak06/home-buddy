@@ -50,7 +50,9 @@ button.x{background:none;border:0;color:#f88;min-height:36px;min-width:36px;padd
 input{background:#222;color:#eee;border:1px solid #3a3a3a;border-radius:10px;padding:0 12px;min-height:44px;font:inherit;font-size:14px;flex:1;min-width:0}
 form{display:flex;gap:8px;margin-top:8px}
 .mic{display:inline-flex;gap:8px;align-items:center}#micText{display:inline-block;min-width:150px}
-button.toggle{min-width:110px}.meter{width:90px;height:8px;background:#333;border-radius:4px;overflow:hidden}
+button.toggle{min-width:110px}
+summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;list-style:none}summary::before{content:'◀';font-size:11px;color:#888}details[open] summary::before{content:'▼'}
+summary h2{display:inline;margin:0}#callsSum{color:#aaa;font-size:13px}.meter{width:90px;height:8px;background:#333;border-radius:4px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:#4caf50;transition:width .15s}
 .bars{display:flex;gap:6px;align-items:flex-end;height:90px}.bar{flex:1;text-align:center;font-size:11px;color:#aaa}
 .bar div{background:#2f5d8a;border-radius:4px 4px 0 0;margin-bottom:4px}
@@ -68,7 +70,7 @@ button.toggle{min-width:110px}.meter{width:90px;height:8px;background:#333;borde
 <div><div class="box"><h2>רשימת קניות</h2><div id="shopping"></div>
 <form onsubmit="send('/shopping/add', 'item', this, 'נוסף לרשימה'); return false"><input name="v" aria-label="פריט לרשימה" placeholder="להוסיף לרשימה..."><button class="icon" aria-label="להוסיף">+</button></form></div>
 <div class="box"><h2>שאלות ותשובות</h2><div id="talk"></div></div>
-<div class="box"><h2>קריאות למודלים</h2><table id="calls"></table></div></div></main>
+<details class="box" id="callsBox"><summary><h2>קריאות למודלים</h2><span id="callsSum"></span></summary><table id="calls"></table></details></div></main>
 <script>
 let toastTimer;
 function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.style.borderColor = msg.startsWith('⚠') ? '#e53935' : '#4caf50';
@@ -103,6 +105,7 @@ async function tick(){
   const top = Math.max(...d.spend.map(s => s.usd), 0.01);
   $('spend').innerHTML = d.spend.map(s => `<div class="bar"><div style="height:${Math.round(60 * s.usd / top) + 2}px"></div>$${s.usd.toFixed(2)}<br>${s.day}</div>`).join('');
   $('calls').innerHTML = d.calls.map(c => `<tr><td>${c.time}</td><td>${c.model}</td><td>$${c.cost}</td></tr>`).join('');
+  $('callsSum').textContent = d.calls.length + ' קריאות אחרונות, $' + d.calls.reduce((a, c) => a + Number(c.cost), 0).toFixed(4);
 }
 tick(); setInterval(tick, 2000);
 // the mic meter: its own fast poll, so the bar moves with the voice
