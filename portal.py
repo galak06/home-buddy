@@ -92,7 +92,7 @@ async function micTick(){
     document.getElementById('micText').textContent = label;
     const bar = document.getElementById('micBar');
     bar.style.background = color;
-    bar.style.width = Math.min(100, Math.round(m.level / 15)) + '%';
+    bar.style.width = Math.max(0, Math.min(100, Math.round((Math.log10(m.level + 1) - 1) / 2.3 * 100))) + '%';  // log: room noise ~15%, speech 50-90%
   } catch (e) {}
   setTimeout(micTick, 200);
 }
