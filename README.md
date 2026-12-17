@@ -84,6 +84,24 @@ Profiles are in `profiles.py` (seinfeld, savta, sports, butler, coach, ...). Pre
 
 The first run downloads the local Whisper model for the wake word (`WAKE_MODEL`, about 0.5 GB).
 
+## Cloud or local models
+
+Two jobs already run on the Mac for free: spotting people and pets (RF-DETR) and hearing her name (Whisper). Three jobs use cloud models through OpenRouter, because that is where the Hebrew is good and the answers are fast:
+
+| Job | Model now (`config.py`) | Cost |
+|---|---|---|
+| See what someone is doing and write her line | `VISION_MODEL` = anthropic/claude-haiku-5.5 | ~$0.001 a look |
+| Hear the answer and reply | `TALK_MODEL` = google/gemini-3.8-flash | ~$0.001 a turn |
+| Her voice | `TTS_MODEL` = openai/gpt-audio-mini | ~$0.0003 a line |
+
+A day of normal family use costs a few cents. Any model on openrouter.ai can be swapped in by changing its name in `config.py`.
+
+**Why not all local?** Measured and researched on an M2 (notes/research-local-models.md): a local vision model such as gemma4 takes about 3 to 8 seconds a look and its Hebrew is weak, there is no good local Hebrew voice (only the robotic macOS Carmit), and a local model needs 16 GB of memory beside everything else. So the cloud is faster, funnier and sounds human, for a few cents a day.
+
+**Without any key:** past the spending cap, or without credit, she falls back to the free Mac voice and fixed lines, while detection and the wake word keep running locally.
+
+**Privacy either way:** only short moments are sent (a frame when someone is in a zone, a few seconds of audio after her name), faces are blurred first, and every request asks the provider for zero data retention and no training.
+
 ## Wake word
 
 Between conversations the Mac listens to the phone mic and checks every spoken phrase for her name with local Whisper (`mlx-whisper`); nothing is uploaded until it hears it. Then the conversation model must also hear the name (or, when the Mac heard it clearly, any real words), so noise and TV rarely wake her. "היא שרה" (the verb, "she sings") does not count. Turn it off with `WAKE = False`.
