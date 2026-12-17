@@ -26,9 +26,10 @@ def to_16k(chunks, rate):
     return np.interp(np.arange(0, len(x), rate / 16000), np.arange(len(x)), x).astype(np.float32)
 
 
-def phrases(busy):
-    """Yields (chunks, rate) for each loud phrase; stops while busy() (a conversation records its own answer)."""
-    levels, chunks, quiet, before = [], [], 0.0, []
+def phrases(busy, guess=None):
+    """Yields (chunks, rate, early) for each loud phrase; stops while busy() (a conversation records its own answer).
+    early: guess(chunks, rate), started after EARLY_QUIET of quiet and still valid, or None."""
+    levels, chunks, quiet, before, early = [], [], 0.0, [], None
     for rate, data in conversation.mic_chunks():
         if busy():
             return
@@ -41,13 +42,15 @@ def phrases(busy):
             if not chunks:
                 chunks = before[:-1]
             chunks.append(data)
-            quiet = 0.0
+            quiet, early = 0.0, None  # they went on talking: an early guess heard only part
         elif chunks:
             chunks.append(data)
             quiet += conversation.CHUNK
+            if guess and early is None and quiet >= config.EARLY_QUIET:
+                early = (len(chunks), guess(list(chunks), rate))
         if chunks and (quiet >= END_QUIET or len(chunks) * conversation.CHUNK >= MAX_SEGMENT):
-            yield chunks, rate
-            chunks, quiet = [], 0.0
+            yield (chunks[:early[0]], rate, early[1]) if early else (chunks, rate, None)
+            chunks, quiet, early = [], 0.0, None
 
 
 whisper_lock = threading.Lock()  # one Whisper at a time on the GPU
@@ -69,13 +72,11 @@ def name_only(text):
 
 def second_opinion(mlx_whisper, audio):
     # Starts the Whisper pass without the name hint in the background; the returned sure() gives its answer
-    result = []
     def run():
         with whisper_lock:
-            result.append(has_name(mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he")["text"]))
-    t = threading.Thread(target=run, daemon=True)
-    t.start()
-    return lambda: t.join(30) or bool(result and result[0])
+            return has_name(mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he")["text"])
+    answer = conversation.later(run)
+    return lambda: bool(answer())
 
 
 def drain(busy, on_wake):
@@ -103,11 +104,16 @@ def listen(busy, on_wake, deaf=lambda: False):
             time.sleep(0.2)
             continue
         try:
-            for chunks, rate in phrases(deaf):
+            def hinted(audio):
+                with whisper_lock:  # the hint makes it spell her name right
+                    return mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he",
+                                                  initial_prompt=config.NAME)["text"]
+            # Whisper starts after EARLY_QUIET of quiet, so the text is mostly ready when END_QUIET ends the phrase
+            for chunks, rate, early in phrases(deaf, lambda c, r: conversation.later(lambda: hinted(to_16k(c, r)))):
                 audio = to_16k(chunks, rate)
-                with whisper_lock:
-                    text = mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he",
-                                                   initial_prompt=config.NAME)["text"]  # the hint makes it spell her name right
+                text = early() if early else None
+                if text is None:  # no early guess, or it failed
+                    text = hinted(audio)
                 if has_name(text):
                     # the hint also invents her name in noise; heard again without it = surely said.
                     # That second pass runs while the talk model already works: sure() waits for it only then.

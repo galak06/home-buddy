@@ -40,6 +40,7 @@ ACK = False  # a short "אהה, רגע" before each answer; off by Gil's choice 
 MAX_TURNS = 4  # answers per conversation; it ends sooner if they stop answering or say goodbye
 LISTEN_SECONDS = 8  # how long to wait for someone to start talking
 SILENCE_SECONDS = 0.8  # quiet that ends their answer
+EARLY_QUIET = 0.3  # after this much quiet the work starts early; dropped if they go on talking
 MAX_ANSWER_SECONDS = 12
 MIC = "phone"  # "phone" = IP Webcam mic in the kitchen, "mac" = the Mac's built-in mic
 PHONE_AUDIO_URL = PHONE + "/audio.wav"

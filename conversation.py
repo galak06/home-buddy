@@ -76,19 +76,30 @@ def threshold(levels):
 listening = threading.Event()  # set while a conversation records an answer: it hears that speech itself
 
 
-def record():
+def later(fn):
+    # Runs fn in the background; the returned getter waits for its answer (None if it failed)
+    result = []
+    t = threading.Thread(target=lambda: result.append(fn()), daemon=True)
+    t.start()
+    return lambda: t.join(30) or (result[0] if result else None)
+
+
+def record(history=None):
+    """(audio, early answer getter or None). With history, the talk model starts once EARLY_QUIET of
+    quiet shows, so its answer is mostly ready when SILENCE_SECONDS confirms they stopped."""
     listening.set()
     try:
-        return _record()
+        return _record(history)
     finally:
         listening.clear()
 
 
-def _record():
+def _record(history):
     # Wait up to LISTEN_SECONDS for speech, then stop after SILENCE_SECONDS of quiet.
     # Room noise (fridge, fan, TV) is a low percentile of all levels so far, re-judged every
     # chunk, so an answer that starts right away is still caught once a pause shows the noise.
     chunks, levels, heard, rate = [], [], False, RATE
+    early, tries = None, 0  # (audio, answer getter) sent while they may still talk; at most 2 per answer
     for rate, data in mic_chunks():
         chunks.append(data)
         levels.append(speech_level(data, rate))
@@ -96,15 +107,21 @@ def _record():
         heard = any(loud)
         quiet = (len(loud) - 1 - max(i for i, x in enumerate(loud) if x)) * CHUNK if heard else 0
         elapsed = len(chunks) * CHUNK
+        if quiet < config.EARLY_QUIET:
+            early = None  # still talking: an early call heard only part of it
+        elif history is not None and early is None and tries < 2:
+            tries += 1
+            wav = to_wav(chunks, rate)
+            early = (wav, later(lambda: reply(list(history), wav)))
         if not heard and elapsed >= config.LISTEN_SECONDS:
-            return None
+            return None, None
         if heard and quiet >= config.SILENCE_SECONDS:
             break
         if elapsed >= config.MAX_ANSWER_SECONDS:
             break
     if not heard:
-        return None
-    return to_wav(chunks, rate)
+        return None, None
+    return early or (to_wav(chunks, rate), None)
 
 
 def to_wav(chunks, rate):
@@ -214,7 +231,7 @@ def _talk(history, first_line, first_audio, must_hear, sure=None):
         # neutral on purpose: "someone called you" made the model hear her name in plain noise (2 of 4 tries)
         history.append(f"(הקלטה מה{ROOM}. ייתכן שלא פנו אלייך בכלל: תמלל רק מה שבאמת נאמר)")
     for turn in range(config.MAX_TURNS):
-        audio = first_audio if turn == 0 and first_audio is not None else record()
+        audio, guess = (first_audio, None) if turn == 0 and first_audio is not None else record(history)
         if audio is None:
             print("  (no answer)")
             if turn == 0 and first_audio is None:
@@ -227,7 +244,7 @@ def _talk(history, first_line, first_audio, must_hear, sure=None):
         else:
             threading.Thread(target=lambda: sure() and voice.ack(), daemon=True).start()
         try:
-            answer = reply(history, audio)
+            answer = (guess and guess()) or reply(history, audio)
         except Exception as e:  # a slow or broken model call must not end in silence
             print(f"  talk model failed ({e})")
             speak_and_wait("סליחה, נתקעתי לרגע. תגיד שוב?")
