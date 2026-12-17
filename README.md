@@ -1,6 +1,6 @@
 # home-buddy
 
-A phone camera watches a room of your home: the kitchen, the living room, a kids' room or the office (`ROOM` in `.env`: `setup.sh` looks at the camera and recognizes the room by itself). When someone stays in a zone, a vision model checks what they are really doing and says a funny Hebrew line, then talks with them. It greets people coming in through the front door and reminds people leaving. Faces and the fridge photos are pixelated on the Mac before any picture is uploaded.
+A phone camera watches a room of your home: the kitchen, the living room, a kids' room or the office (`ROOM` in `.env`: she looks at the camera and recognizes the room by herself, at setup and while running). When someone stays in a zone, a vision model checks what they are really doing and says a funny Hebrew line, then talks with them. It greets people coming in through the front door and reminds people leaving. Faces and the fridge photos are pixelated on the Mac before any picture is uploaded.
 
 Her name is **שרה** (`config.NAME`). Say it any time ("שרה, מה השעה?") and she answers. Tell her "שרה, לכי לישון" and she stays silent (no lines, door greetings or animal sounds) until her name is called again; the camera keeps watching. A restart wakes her.
 
@@ -114,6 +114,10 @@ By default she talks through the Mac's speakers. The small **Sara speaker** Andr
 
 If the phone app can't be reached she falls back to the Mac's speakers. Tested on a Galaxy S10+ (Android 12). On Samsung, set Settings, Apps, Sara speaker, Battery to **Unrestricted** so it is not stopped at night, and open the app once after the phone restarts.
 
+## Moving her to another room
+
+Move the phone and she notices: when the picture changes and stays changed, she asks the vision model which room it is (a tiny, face-blurred frame, about $0.0002). Two matching answers in a row save the new `ROOM` in `.env` and restart her in it, in about 45 seconds. The portal shows the room at the top (📍). The door and table boxes in `config.py` are not per room yet: after a move, mark them again or put them in an empty corner.
+
 ## Conversation context
 
 A new conversation within `CONTEXT_MINUTES` (15) of the last one picks it up again ("שרה, כמה זה 2 ועוד 2?" ... "ועוד 3?" still works). Every reply also sees what was said today (memory.jsonl, last 20 lines, kept 2 days on the Mac).
@@ -171,7 +175,7 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `table.py`: dishes left on the table after a meal (self-check: run the file)
 - `shopping.py`: the shopping list (self-check: run the file)
 - `portal.py`: the web page (self-check: run the file)
-- `detect_room.py`: guesses the room from one tiny camera frame (prints it)
+- `detect_room.py`: guesses the room from one tiny camera frame, and while she runs notices a move and switches rooms (self-check: run the file)
 - `openrouter.py`, `spending.py`: API calls, cost log and spending cap
 - `config.py`, `profiles.py`: all settings and personalities
 - `notes/`: model research and review notes
