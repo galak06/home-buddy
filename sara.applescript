@@ -1,6 +1,6 @@
 -- Sara.app: opening starts her and the portal, quitting the app (Dock or Cmd+Q) stops her
 -- A pid file, not pkill by name: a name match would also hit unrelated shells that mention the command
-property dir : "/Users/gilcohen/Projects/home-buddy"
+property dir : "__DIR__" -- setup.sh puts the project folder here
 
 on stopSara()
 	do shell script "cd " & quoted form of dir & " && { [ -f sara.pid ] && kill $(cat sara.pid) 2>/dev/null; rm -f sara.pid; true; }"

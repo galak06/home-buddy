@@ -6,9 +6,21 @@ Her name is **שרה** (`config.NAME`). Say it any time ("שרה, מה השעה?
 
 ## Setup
 
-Step by step, from zero to her first line. About 30 minutes.
+**What you need:** a Mac with Apple silicon (M1 or later) with Python 3.11, an old Android phone, home Wi-Fi, and an OpenRouter account with a few dollars of credit. About 20 minutes.
 
-**What you need:** a Mac with Apple silicon (M1 or later), an old Android phone, home Wi-Fi, and an OpenRouter account with a few dollars of credit.
+### Quick start
+
+1. On the phone: install **IP Webcam** (by Pavel Khlebovich) from Google Play, turn on **Audio mode** and **Prevent going to sleep**, and tap **Start server**.
+2. On the Mac:
+   ```
+   git clone <this repo> home-buddy && cd home-buddy
+   ./setup.sh
+   ```
+   It installs the packages, asks for the phone address and your OpenRouter key (saved only in `.env`), and puts a **Sara** app on the desktop.
+3. Mark your kitchen once: `.venv/bin/python pick_zones.py`. Then set `DOOR_BOX` (the entrance door) and `TABLE_BOX` (the dining table) in `config.py`: pixel boxes `(x1, y1, x2, y2)` on the full camera frame. If one is not in view, put its box in an empty corner.
+4. Double-click **Sara**. Say "שרה, מה שלומך?" near the phone.
+
+The steps below are the same setup by hand, with more detail.
 
 ### 1. The phone (camera and mic)
 
@@ -20,7 +32,7 @@ Step by step, from zero to her first line. About 30 minutes.
 3. Tap **Start server**. The screen shows an address like `http://192.168.1.218:8080`.
 4. In your router, give the phone a fixed (reserved) IP, so the address never changes.
 5. Mount the phone where it sees the kitchen. If the picture is sideways or upside down, fix it in the app (**Video orientation**).
-6. Put the address in `config.py`: `CAMERA_URL` (`.../video`) and `PHONE_AUDIO_URL` (`.../audio.wav`).
+6. Put the address in `.env` (setup.sh does this): `PHONE_ADDRESS=http://<phone address>:8080`.
    Check it: open `http://<phone address>:8080` in a browser on the Mac; you should see the camera.
 
 ### 2. The Mac
@@ -52,11 +64,7 @@ Draw the areas she watches (people, the door, the table) on a live frame and pas
 
 ### 5. The app and the desktop icon
 
-```
-osacompile -s -o ~/Applications/Sara.app sara.applescript
-osascript -e 'tell application "Finder" to make alias file to POSIX file "'$HOME'/Applications/Sara.app" at POSIX file "'$HOME'/Desktop"'
-```
-If the project is not in `~/Projects/home-buddy`, change `dir` at the top of `sara.applescript` first.
+`./setup.sh` builds `~/Applications/Sara.app` from `sara.applescript` (with this folder's path) and puts a Sara icon on the desktop. Moved the folder? Run `./setup.sh` again.
 
 ### 6. First start
 
@@ -87,7 +95,7 @@ Between conversations the Mac listens to the phone mic and checks every spoken p
 
 ## Mac app
 
-`~/Applications/Sara.app` (built from `sara.applescript` with `osacompile -s -o ~/Applications/Sara.app sara.applescript`): opening it starts her and opens the portal, quitting it (Dock or Cmd+Q) stops her. Output goes to `sara.log`.
+`~/Applications/Sara.app` (built by `setup.sh` from `sara.applescript`): opening it starts her and opens the portal, quitting it (Dock or Cmd+Q) stops her. Output goes to `sara.log`.
 
 ## Portal
 

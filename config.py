@@ -1,4 +1,18 @@
-CAMERA_URL = "http://192.168.1.218:8080/video"  # IP Webcam app on the Android phone
+import os
+
+
+def _env(name, default):
+    # Settings of this home (phone address) live in .env, written by setup.sh, so config.py stays the same for everyone
+    path = os.path.join(os.path.dirname(__file__), ".env")
+    if os.path.exists(path):
+        for line in open(path):
+            if line.startswith(name + "="):
+                return line.split("=", 1)[1].strip().strip('"')
+    return os.environ.get(name, default)
+
+
+PHONE = _env("PHONE_ADDRESS", "http://192.168.1.218:8080")  # IP Webcam app on the Android phone
+CAMERA_URL = PHONE + "/video"
 
 THRESHOLD = 0.5
 
@@ -22,7 +36,7 @@ LISTEN_SECONDS = 8  # how long to wait for someone to start talking
 SILENCE_SECONDS = 0.8  # quiet that ends their answer
 MAX_ANSWER_SECONDS = 12
 MIC = "phone"  # "phone" = IP Webcam mic in the kitchen, "mac" = the Mac's built-in mic
-PHONE_AUDIO_URL = "http://192.168.1.218:8080/audio.wav"
+PHONE_AUDIO_URL = PHONE + "/audio.wav"
 SPEECH_LEVEL = 60  # minimum voice-band loudness that counts as talking (quiet kitchen ~15-28, a voice 50-150)
 SPEECH_OVER_NOISE = 3.0  # talking = this many times louder than the room noise; raise if it reacts to noise
 
