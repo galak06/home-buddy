@@ -186,6 +186,14 @@ def talk(first_line, first_audio=None, must_hear=None, sure=None):
     finally:
         if sum(line.startswith("בן בית:") for line in history) > said:  # only real exchanges, not noise or false wakes
             last_talk.update(history=history, ended=time.time())
+            threading.Thread(target=_learn, daemon=True).start()
+
+
+def _learn():
+    try:
+        memory.learn()  # only calls the model once enough new sentences came in
+    except Exception as e:
+        print(f"memory: learning failed ({e})")
 
 
 def _talk(history, first_line, first_audio, must_hear, sure=None):

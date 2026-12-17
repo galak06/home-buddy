@@ -116,7 +116,7 @@ If the phone app can't be reached she falls back to the Mac's speakers. Tested o
 
 ## She learns how you talk
 
-What the people at home say to her is kept on the Mac for 30 days (`memory.jsonl`); her own lines only for 2. Each answer sees the latest 40 of their sentences and copies their words, slang and tone, without quoting them. Delete `memory.jsonl` to start fresh.
+What the people at home say to her is kept on the Mac for 30 days (`memory.jsonl`); her own lines only for 2. Each answer sees the latest 40 of their sentences and copies their words, slang and tone, without quoting them. Every 20 new sentences she also updates `household.json`, a short lasting profile of how your home talks (slang, nicknames, recurring topics, how you like answers), kept for good and read before every answer. Delete `memory.jsonl` and `household.json` to start fresh.
 
 ## Speed
 
