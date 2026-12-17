@@ -268,7 +268,9 @@ def main():
             continue
 
         if phone.still():  # the phone's own motion detection: nothing moved, so the scene is as before
-            time.sleep(0.5)
+            portal.frame = frame  # the live picture keeps going, just without new boxes
+            if show(frame, 200):
+                break
             continue
         found = detect(model, frame)
 
