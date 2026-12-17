@@ -80,7 +80,7 @@ Optional: `.venv/bin/python make_stings.py` writes the short sound per profile t
 .venv/bin/python main.py [profile]
 ```
 
-Profiles are in `profiles.py` (seinfeld, savta, sports, butler, coach, ...). Press `q` in the window to quit.
+Profiles are in `profiles.py`: `natural` (the default: talks like a friend at home, humor only when it fits), seinfeld, savta, sports, butler, coach, ... Press `q` in the window to quit.
 
 The first run downloads the local Whisper model for the wake word (`WAKE_MODEL`, about 0.5 GB).
 
@@ -124,7 +124,9 @@ What the people at home say to her is kept on the Mac for 30 days (`memory.jsonl
 - The talk model goes to Google's priority tier first (`TALK_PROVIDERS`): same model and the same zero-retention rule, but no 10-50 s waits. It costs about 1.8x per answer (about $0.0016 instead of $0.0009).
 - The second local name check runs while the talk model already works, instead of before it.
 
-Where the rest goes: 0.8 s waiting for silence, 0.6 s local name check, 2.5 s talk model, 0.7 s until the voice starts. Keep-alive connections were measured and not worth it (the TLS handshake is 0.03-0.1 s).
+Where the rest goes: 0.8 s waiting for silence, 0.6 s local name check, 2.5 s talk model, 0.7 s until the voice starts. Since she also sees the camera while talking, the talk model takes about 1 s more.
+
+A short "אהה, רגע" before each answer exists (`ACK = True` in `config.py`, sounds cached per voice in `sounds/ack/`) but is off: at home it felt odd. Keep-alive connections were measured and not worth it (the TLS handshake is 0.03-0.1 s).
 
 ## Moving her to another room
 
@@ -132,24 +134,42 @@ Move the phone and she notices: when the picture changes and stays changed, she 
 
 ## Conversation context
 
-A new conversation within `CONTEXT_MINUTES` (15) of the last one picks it up again ("שרה, כמה זה 2 ועוד 2?" ... "ועוד 3?" still works). Every reply also sees what was said today (memory.jsonl, last 20 lines, kept 2 days on the Mac).
+A new conversation within `CONTEXT_MINUTES` (15) of the last one picks it up again ("שרה, כמה זה 2 ועוד 2?" ... "ועוד 3?" still works).
+
+Every answer the talk model gets, all of it capped so it never grows:
+- who she is: the character, her name, that "שרה" means her, that she has a camera, the rules
+- the time and day
+- what she learned about your home (`household.json`, up to 120 words)
+- your latest 40 sentences from earlier days (kept 30 days)
+- what was said today (last 20 lines, kept 2 days)
+- the shopping list
+- this conversation (and the last one, within 15 minutes)
+- your voice (up to 12 s) and the current camera frame (768 px wide, faces blurred)
+
+About 900 words of text per call. Everything is stored only on the Mac and sent with zero data retention.
+
+**Short answers:** one sentence, up to 8 words, no closing question unless she needs something. A conversation ends after an answer that asks nothing (at most `MAX_TURNS`, 4).
 
 ## When she stays quiet
 
 She speaks on her own only when it fits; her name always works.
 - **Night:** silent between `QUIET_HOURS` (23:00 to 07:00): no opening lines, door greetings or animal sounds.
 - **Ignored:** if nobody answers her opening line `IGNORED_LIMIT` times in a row (2), she keeps quiet for an hour.
-- **Not her business:** the vision model skips people on the phone, in a serious talk or an argument, sad, or focused on something.
+- **Not her business:** the vision model skips people on the phone, in a serious talk or an argument, sad, or focused on something. In a conversation she also stays out of people talking to each other.
 - **Asleep:** "שרה, לכי לישון" until her name is called (instructions still waiting in line are dropped).
 - **Quiet for an hour:** the portal button. Calling her name ends any quiet pause.
 
 ## Wake word
 
-The Mac listens to the phone mic and checks every spoken phrase for her name with local Whisper (`mlx-whisper`); nothing is uploaded until it hears it. Then the conversation model must also hear the name (or, when the Mac heard it clearly, any real words), so noise and TV rarely wake her. "היא שרה" (the verb, "she sings") does not count. Turn it off with `WAKE = False`.
+The Mac listens to the phone mic and checks every spoken phrase for her name with local Whisper (`mlx-whisper`); nothing is uploaded until it hears it. Then the conversation model must also hear the name (or, when the Mac heard it clearly, any real words), so noise and TV rarely wake her. A lone "שרה" that the second local check does not confirm is dropped on the Mac before any paid call: most false wakes cost nothing. "היא שרה" (the verb, "she sings") does not count. Turn it off with `WAKE = False`.
 
 **Instruction queue:** she keeps listening while she talks or waits for the model. "שרה, תוסיפי חלב" said then waits in line (up to 3) and is handled right after, in order. Her own voice, also the echo just after she stops, never counts as an instruction.
 
 **When the model is slow:** if the conversation model fails or times out, she says so out loud ("סליחה, נתקעתי לרגע") instead of going silent.
+
+## Animals
+
+A dog in view gets three meows, a cat a bark (at most every 2 minutes; `repeat` and `cooldown` in `ZONES`).
 
 ## Timer and shopping list
 
@@ -162,7 +182,7 @@ The Mac listens to the phone mic and checks every spoken phrase for her name wit
 
 ## Portal
 
-While she runs, http://127.0.0.1:8765 shows the live camera (with the zone boxes), her state (listening / talking / asleep, people in view), buttons to put her to sleep, wake her, keep her quiet for an hour and switch character, a box to make her say something out loud, running timers, the shopping list (add, or ✕ to remove), spending per day for the last week, the models in use, the spend, every line she said and heard (2 days) and every model call with its cost. Local to the Mac only: faces are not blurred on this page.
+While she runs, http://127.0.0.1:8765 shows the live camera (with the zone boxes), her state (listening / talking / asleep, people in view), a live mic meter (listening / recording an answer / talking / disconnected), one sleep/wake toggle and a quiet-for-an-hour toggle (highlighted while on, with a confirmation after every click), a character list, a box to make her say something out loud, running timers, the shopping list (add, or ✕ to remove), spending per day for the last week, the models in use, the spend, every line she said and heard (2 days) and every model call with its cost. Local to the Mac only: faces are not blurred on this page.
 
 ## Spending
 
