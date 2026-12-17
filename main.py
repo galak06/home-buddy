@@ -184,8 +184,8 @@ def wake_up(audio, sure=False):
 
 def trigger(zone, now):
     # What a zone does when it fires; its config "action" picks one of these
-    if conversation.asleep.is_set():
-        zone.retry_later(now)  # told to sleep: silent until someone calls her name, then fires again
+    if not can_speak():
+        zone.retry_later(now)  # asleep, night, ignored or mid-talk: animal sounds and fixed lines wait too
         return
     if zone["action"] == "sound":
         print(f"{zone['name']}: playing {zone['sound']}")
@@ -261,7 +261,7 @@ def main():
         people = len(person_boxes)
         now = time.time()
         event = entrance.update([foot for kind, foot, _ in found if kind == "person"], now)
-        if event and now - last_door > config.DOOR_COOLDOWN and not conversation.asleep.is_set():
+        if event and now - last_door > config.DOOR_COOLDOWN and can_speak():
             last_door = now
             by_name["people"].spoke(now)  # the door greeting replaces the kitchen opener
             if spending.over_limit():

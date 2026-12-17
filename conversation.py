@@ -196,6 +196,9 @@ def talk(first_line, first_audio=None, must_hear=None):
         if turn == 0 and must_hear and not must_hear(answer["heard"]):
             print(f"  (false wake: {answer['heard']})")  # the local check heard the name, the real model did not
             return
+        if turn == 0 and first_audio is not None:
+            global ignored, quiet_until
+            ignored, quiet_until = 0, 0.0  # called by name: they want her, so the ignored pause ends
         if turn == 0 and first_audio is not None and asleep.is_set():
             asleep.clear()  # called by name: awake again
             print("  (awake)")
