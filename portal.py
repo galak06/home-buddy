@@ -96,7 +96,7 @@ async function tick(){
   // the phone app's abilities: an older app or a phone without a sensor shows ✗, and the Mac does not use it
   const ph = d.phone, has = k => ph.caps.includes(k) ? '✓' : '✗';
   $('phone').textContent = !ph.caps.length ? '📱 הטלפון לא מחובר'
-    : `📱 רמקול ${has('speaker')} · מסך ${has('screen')} · אור ${ph.caps.includes('light') && ph.lux >= 0 ? Math.round(ph.lux) + ' lux' : has('light')}`
+    : `📱 רמקול ${has('speaker')} · מסך ${has('screen')} · אור ${(ph.caps.includes('light') || ph.caps.includes('webcam_light')) && ph.lux >= 0 ? Math.round(ph.lux) + ' lux' : has('light')}`
       + ` · תנועה ${ph.caps.includes('motion') ? '✓' : '✗ (המק מזהה בעצמו)'}`;
   $('room').textContent = '📍 ' + d.room;
   const sel = $('profile');

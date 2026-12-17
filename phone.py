@@ -28,26 +28,29 @@ def check():
     global caps
     try:
         answer = command("CAPS")
-        caps = (set(answer.split()) if answer else {"speaker"}) | (caps & {"motion"})  # motion comes from IP Webcam, not the app
+        caps = (set(answer.split()) if answer else {"speaker"}) | (caps & WEBCAM)
     except OSError:
-        caps = set()
+        caps = caps & WEBCAM  # the speaker app is off, IP Webcam's sensors may still work
     return caps
 
 
 moved_at = 0.0  # last time IP Webcam's own motion detection saw movement
 
 
-def motion():
-    # IP Webcam's motion sensor, when the app provides it (it needs motion detection and data logging on there).
-    # Returns True/False, or None when the phone does not report motion: then the Mac detects every frame as before.
+WEBCAM = {"motion", "webcam_light"}  # abilities that come from IP Webcam's sensors, not from our app
+
+
+def webcam_sensors():
+    # IP Webcam's sensors (needs motion detection and data logging on there): {"motion_active": 0/1, "light": lux}.
+    # Missing keys mean the phone does not report them: then the Mac does as before (detects every frame).
     import json
     import urllib.request
     try:
-        with urllib.request.urlopen(config.PHONE + "/sensors.json?sense=motion_active", timeout=3) as r:
-            data = json.load(r).get("motion_active", {}).get("data") or []
-        return bool(data[-1][1][0]) if data else None
-    except (OSError, ValueError, IndexError, TypeError):
-        return None
+        with urllib.request.urlopen(config.PHONE + "/sensors.json?sense=motion_active,light", timeout=3) as r:
+            d = json.load(r)
+        return {k: v["data"][-1][1][0] for k, v in d.items() if v.get("data")}
+    except (OSError, ValueError, IndexError, TypeError, KeyError):
+        return {}
 
 
 def still():
@@ -58,7 +61,7 @@ def still():
 
 def dark():
     # The kitchen light is off: she keeps quiet like at night (her name still works)
-    return "light" in caps and 0 <= lux < config.DARK_LUX
+    return bool(caps & {"light", "webcam_light"}) and 0 <= lux < config.DARK_LUX
 
 
 def screen_text(state, timers, items):
@@ -75,13 +78,18 @@ def run(state):
     shown, sent, light_at, checked = None, 0.0, 0.0, 0.0
     while True:
         try:
-            moving = motion()
-            if moving is None:
-                caps.discard("motion")  # stopped reporting: back to detecting every frame at once
-            else:
+            sensed = webcam_sensors()
+            if "motion_active" in sensed:
                 caps.add("motion")
-                if moving:
+                if sensed["motion_active"]:
                     moved_at = time.time()
+            else:
+                caps.discard("motion")  # stopped reporting: back to detecting every frame at once
+            if "light" in sensed and "light" not in caps:  # our app's own sensor wins when it has one
+                caps.add("webcam_light")
+                lux = float(sensed["light"])
+            else:
+                caps.discard("webcam_light")
             if config.PHONE_SPEAKER and time.time() - checked > 60:  # the app may be updated or restarted: ask again
                 check()
                 checked = time.time()
