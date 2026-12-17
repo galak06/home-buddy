@@ -39,7 +39,7 @@ def clean(room):
     return room[1:] if room.startswith("ה") and len(room) > 3 else room
 
 
-CHECK_SECONDS = 30
+CHECK_SECONDS = 15
 MOVED = 40  # mean gray change (0-255) of a tiny frame that means the camera now looks at something else
 
 
