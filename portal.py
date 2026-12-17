@@ -50,7 +50,7 @@ form{display:flex;gap:8px;margin-top:8px}button.quiet{background:#555}
 <main><div><img id="cam" alt="camera">
 <div class="box"><div class="controls"><span class="state" id="state"></span>
 <button onclick="post('/sleep')">לישון</button><button onclick="post('/wake')">להעיר</button>
-<button class="quiet" onclick="post('/quiet?minutes=60')">שקט לשעה</button>
+<button class="quiet" id="quiet" onclick="post(this.dataset.on ? '/quiet?minutes=0' : '/quiet?minutes=60')">שקט לשעה</button>
 <select id="profile" onchange="post('/profile?name='+this.value)"></select></div>
 <div id="timers"></div>
 <form onsubmit="send('/say', 'text', this); return false"><input name="v" placeholder="להגיד משהו בקול..."><button>תגידי</button></form></div>
@@ -68,6 +68,7 @@ async function tick(){
   const $ = id => document.getElementById(id);
   $('models').innerHTML = d.models.map(m => `<span class="pill">${m}</span>`).join(' ');
   $('state').textContent = d.state;
+  const q = $('quiet'); q.dataset.on = d.quiet ? '1' : ''; q.textContent = d.quiet ? 'לבטל שקט' : 'שקט לשעה';
   $('room').textContent = '📍 ' + d.room;
   const sel = $('profile');
   if (document.activeElement !== sel)
@@ -139,7 +140,7 @@ def data():
     models = [f"ראייה: {config.VISION_MODEL}", f"שיחה: {config.TALK_MODEL}", f"קול: {config.TTS_MODEL}",
               f"השם: {config.WAKE_MODEL} (מקומי)", f"הוצאה: ${spent:.2f} מתוך ${config.SPEND_LIMIT_USD}"]
     return {"models": [html.escape(m) for m in models], "state": state(), "profile": config.PROFILE,
-            "profiles": list(profiles.PROFILES), "timers": timers, "room": config.ROOM,
+            "profiles": list(profiles.PROFILES), "timers": timers, "room": config.ROOM, "quiet": conversation.quiet_until > time.time(),
             "shopping": [html.escape(i).replace("'", "&#39;") for i in shopping.items()],
             "talk": talk[::-1][:60], "calls": calls[::-1][:40], "spend": spend}
 
@@ -172,6 +173,7 @@ class Handler(BaseHTTPRequestHandler):
             shopping.add([q["item"][0].strip()[:60]])
         elif url.path == "/quiet" and q.get("minutes", [""])[0].isdigit():
             conversation.quiet_until = time.time() + int(q["minutes"][0]) * 60
+            conversation.ignored = 0  # minutes=0 cancels: a fresh start, also for the "ignored twice" pause
             print(f"portal: quiet for {q['minutes'][0]} min")
         elif url.path == "/say" and q.get("text"):
             text = q["text"][0].strip()[:200]
