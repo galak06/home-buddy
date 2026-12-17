@@ -64,9 +64,11 @@ def _read_forever():
 
 def start():
     global _started
-    if not _started:
+    with _new:
+        if _started:
+            return
         _started = True
-        threading.Thread(target=_read_forever, daemon=True).start()
+    threading.Thread(target=_read_forever, daemon=True).start()
 
 
 def chunks():

@@ -92,9 +92,11 @@ def listen(busy, on_wake, deaf=lambda: False):
                 if has_name(text):
                     # the hint also invents her name in noise; heard again without it = surely said
                     sure = has_name(mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he")["text"])
+                    import voice
+                    if any(her_own_words(text, line) for _, line in voice.recent):
+                        continue  # her own voice, also the echo after she stopped
                     if busy():
-                        import voice
-                        if her_own_words(text, voice.last_line) or len(pending) >= MAX_PENDING:
+                        if len(pending) >= MAX_PENDING:
                             continue
                         print(f"wake: {text.strip()} (waits in line)")
                         pending.append((conversation.to_wav(chunks, rate), sure))

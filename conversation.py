@@ -229,6 +229,8 @@ def _talk(history, first_line, first_audio, must_hear):
             speak_and_wait(answer["reply"])
         if answer.get("sleep"):
             asleep.set()
+            import wake
+            wake.pending.clear()  # a queued "שרה, ..." must not wake her right back up
             print("  (asleep until someone calls her name)")
             return
         if answer.get("done"):
