@@ -14,6 +14,7 @@ import config
 import conversation
 import memory
 import mic
+import phone
 import openrouter
 import profiles
 import shopping
@@ -58,7 +59,7 @@ summary h2{display:inline;margin:0}#callsSum{color:#aaa;font-size:13px}.meter{wi
 .bar div{background:#2f5d8a;border-radius:4px 4px 0 0;margin-bottom:4px}
 @media (max-width:800px){main{grid-template-columns:1fr}.box{max-height:none}}
 </style></head><body>
-<header><h1>שרה</h1><span class="pill" id="room"></span><span class="pill mic" id="mic"><span id="micText">🎤</span><span class="meter"><i id="micBar"></i></span></span><span id="models"></span></header>
+<header><h1>שרה</h1><span class="pill" id="room"></span><span class="pill" id="phone" title="מה אפליקציית הטלפון תומכת בו"></span><span class="pill mic" id="mic"><span id="micText">🎤</span><span class="meter"><i id="micBar"></i></span></span><span id="models"></span></header>
 <main><div><img id="cam" alt="camera">
 <div class="box"><div class="state" id="state"></div><div class="controls" role="group" aria-label="מצב ודמות">
 <button type="button" class="toggle sleep" id="sleepBtn" aria-pressed="false" onclick="post(this.dataset.on ? '/wake' : '/sleep', this, this.dataset.on ? 'התעוררה' : 'הלכה לישון')">לישון</button>
@@ -92,6 +93,11 @@ async function tick(){
     b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = on ? onText : offText; };
   toggle('sleepBtn', d.asleep, '😴 להעיר', 'לישון');
   toggle('quiet', d.quiet, '🔕 לבטל שקט', 'שקט לשעה');
+  // the phone app's abilities: an older app or a phone without a sensor shows ✗, and the Mac does not use it
+  const ph = d.phone, has = k => ph.caps.includes(k) ? '✓' : '✗';
+  $('phone').style.display = ph.on ? '' : 'none';
+  $('phone').textContent = !ph.caps.length ? '📱 הטלפון לא מחובר'
+    : `📱 רמקול ${has('speaker')} · מסך ${has('screen')} · אור ${ph.caps.includes('light') && ph.lux >= 0 ? Math.round(ph.lux) + ' lux' : has('light')}`;
   $('room').textContent = '📍 ' + d.room;
   const sel = $('profile');
   if (document.activeElement !== sel)
@@ -164,7 +170,7 @@ def data():
     models = [f"ראייה: {config.VISION_MODEL}", f"שיחה: {config.TALK_MODEL}", f"קול: {config.TTS_MODEL}",
               f"השם: {config.WAKE_MODEL} (מקומי)", f"הוצאה: ${spent:.2f} מתוך ${config.SPEND_LIMIT_USD}"]
     return {"models": [html.escape(m) for m in models], "state": state(), "profile": config.PROFILE,
-            "profiles": list(profiles.PROFILES), "timers": timers, "room": config.ROOM, "quiet": conversation.quiet_until > time.time(), "asleep": conversation.asleep.is_set(),
+            "profiles": list(profiles.PROFILES), "timers": timers, "room": config.ROOM, "phone": {"on": config.PHONE_SPEAKER, "caps": sorted(phone.caps), "lux": phone.lux}, "quiet": conversation.quiet_until > time.time(), "asleep": conversation.asleep.is_set(),
             "shopping": [html.escape(i).replace("'", "&#39;") for i in shopping.items()],
             "talk": talk[::-1][:60], "calls": calls[::-1][:40], "spend": spend}
 

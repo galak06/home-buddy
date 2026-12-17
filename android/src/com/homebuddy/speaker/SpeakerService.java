@@ -30,7 +30,8 @@ import java.net.Socket;
  * The phone plays them as they come and answers "done\n" once the last sample was heard,
  * so the Mac knows when she stopped talking. One voice at a time: lines wait their turn.
  * Two more one-line commands: "SHOW <text>" puts text on the screen (\n as a literal backslash-n),
- * and "LIGHT" answers the room's light in lux (-1 without a light sensor).
+ * "LIGHT" answers the room's light in lux (-1 without a light sensor), and "CAPS" lists what this
+ * version supports ("speaker screen light"), so the Mac uses only that.
  */
 public class SpeakerService extends Service {
     static final int PORT = 8081;
@@ -40,6 +41,7 @@ public class SpeakerService extends Service {
     private Thread server;
     static volatile String shown = "";  // what MainActivity puts on the screen
     static volatile float lux = -1;
+    static volatile boolean hasLight = false;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -65,6 +67,7 @@ public class SpeakerService extends Service {
             wifi.acquire();
             SensorManager sm = getSystemService(SensorManager.class);
             Sensor light = sm.getDefaultSensor(Sensor.TYPE_LIGHT);
+            hasLight = light != null;
             if (light != null) {
                 sm.registerListener(new SensorEventListener() {
                     public void onSensorChanged(SensorEvent e) { lux = e.values[0]; }
@@ -108,6 +111,10 @@ public class SpeakerService extends Service {
         if (first.startsWith("SHOW ")) {
             shown = first.substring(5).replace("\\n", "\n");
             out.write("ok\n".getBytes("UTF-8"));
+            return;
+        }
+        if (first.equals("CAPS")) {  // what this version can do; older versions close the socket instead
+            out.write(("speaker screen" + (hasLight ? " light" : "") + "\n").getBytes("UTF-8"));
             return;
         }
         if (first.equals("LIGHT")) {
