@@ -21,7 +21,7 @@ THRESHOLD = 0.5
 VOICE = "Carmit (Enhanced)"  # macOS fallback voice
 # Natural AI voice on OpenRouter (~1 s to start talking); falls back to VOICE if it fails
 TTS_MODEL = "openai/gpt-audio-mini"
-# Personality: seinfeld, savta, sports, butler or coach (see profiles.py)
+# Personality: fan (supportive) or natural (see profiles.py)
 PROFILE = "fan"
 # Local spending cap: at this total spend (USD) it stops calling paid models
 # and only uses the fixed phrases and the free Mac voice
@@ -66,8 +66,6 @@ NAME = "שרה"
 WAKE_WORDS = {"שרה", "סרה", "שרא", "סארה"}  # how Whisper may write her name
 WAKE = True
 WAKE_MODEL = "mlx-community/whisper-small-mlx"
-# The profile's short sound before it talks (sounds/stings); off by Gil's choice
-STING = False
 # Always pixelated before upload: the family photos on the fridge door (x1, y1, x2, y2)
 PRIVATE_AREAS = [(1150, 540, 1400, 1080)]
 # When the model says no one is really doing anything, wait this long before asking it again

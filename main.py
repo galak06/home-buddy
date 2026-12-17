@@ -70,19 +70,11 @@ def read_stream():
             cap = cv2.VideoCapture(config.CAMERA_URL)
 
 
-def start_sting():
-    # The profile's sound (a sitcom bass riff...), started right away so there is no silence while the AI looks
-    path = os.path.join(os.path.dirname(__file__), "sounds", "stings", f"{config.PROFILE}.wav")
-    return subprocess.Popen(["afplay", path]) if config.STING and os.path.exists(path) else None
-
-
-def converse(line, sting):
+def converse(line):
     # One conversation at a time; a trigger during one is dropped, not queued
     if not talking.acquire(blocking=False):
         return
     try:
-        if sting:
-            sting.wait()
         conversation.talk(line)
     finally:
         talking.release()
@@ -100,10 +92,10 @@ def can_speak():
             and not quiet_hours(time.localtime().tm_hour) and not phone.dark() and time.time() >= conversation.quiet_until)
 
 
-def respond(line, talk, sting):
+def respond(line, talk):
     # "talk" opens a conversation; otherwise the line is just spoken
     if talk:
-        converse(line, sting)
+        converse(line)
     else:
         speak(line)
 
@@ -115,7 +107,6 @@ def check_and_speak(zone):
         if not can_speak():
             zone.retry_later(time.time())  # talking, asleep or quiet time: try again later, and don't pay for a look
             return
-        sting = start_sting() if talk else None
         frames, heads = [], []
         for _ in range(3):
             frames.append(latest)
@@ -129,7 +120,7 @@ def check_and_speak(zone):
             zone.retry_later(time.time())  # each look costs a model call, so not every dwell
         else:
             zone.spoke(time.time())
-            respond(line or zone["phrase"], talk, sting)
+            respond(line or zone["phrase"], talk)
     except Exception as e:
         print(f"{zone['name']}: model check failed ({e}), using the fixed phrase")
         zone.spoke(time.time())  # keep the cooldown, or failures repeat the phrase
@@ -143,7 +134,6 @@ def door_event(kind):
     if not can_speak():
         return
     event = config.DOOR[kind]
-    sting = start_sting() if kind == "in" else None
     line = event["phrase"]
     try:
         _, said = vision.ask([latest], event["activity"], config.DOOR_BOX, people, person_boxes)
@@ -153,7 +143,7 @@ def door_event(kind):
     if not can_speak():
         return  # a talk started, or she was told to sleep, while the model was looking
     print(f"door {kind}: {line}")
-    respond(line, kind == "in", sting)
+    respond(line, kind == "in")
 
 
 def table_check():
@@ -302,7 +292,7 @@ def main():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:  # python main.py savta: pick a profile for this run
+    if len(sys.argv) > 1:  # python main.py natural: pick a profile for this run
         config.PROFILE = sys.argv[1]
     if config.PROFILE not in profiles.PROFILES:
         raise SystemExit(f"Unknown profile {config.PROFILE}, pick one of: {', '.join(profiles.PROFILES)}")

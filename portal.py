@@ -253,7 +253,7 @@ if __name__ == "__main__":
     assert json.load(urllib.request.urlopen(base + "/data.json"))["room"] == config.ROOM
     assert json.load(urllib.request.urlopen(base + "/mic.json"))["state"] == "off"
     post("/wake"); assert "מקשיבה" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
-    post("/profile?name=savta"); assert config.PROFILE == "savta"
+    post("/profile?name=natural"); assert config.PROFILE == "natural"
     post("/quiet?minutes=60"); assert "שקט עד" in json.load(urllib.request.urlopen(base + "/data.json"))["state"]
     post("/quiet?minutes=0")
     shopping.FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".shopping_selfcheck.txt"); shopping.clear()

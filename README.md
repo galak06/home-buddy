@@ -72,7 +72,6 @@ Double-click **Sara** on the desktop. The portal opens in the browser (http://12
 
 **If something does not work:** no video means the phone server is off or its address changed (step 1). No answer to her name: check the phone mic is on (Audio mode) and look at `sara.log`. "Over the limit": raise `SPEND_LIMIT_USD` or add credit.
 
-Optional: `.venv/bin/python make_stings.py` writes the short sound per profile to `sounds/stings/` (played only with `STING = True`).
 
 ## Run
 
@@ -80,7 +79,7 @@ Optional: `.venv/bin/python make_stings.py` writes the short sound per profile t
 .venv/bin/python main.py [profile]
 ```
 
-Profiles are in `profiles.py`: `natural` (the default: talks like a friend at home, humor only when it fits), seinfeld, savta, sports, butler, coach, ... Press `q` in the window to quit.
+Profiles are in `profiles.py`: `fan` (the default: a supportive friend who praises real effort she sees) and `natural` (talks like a friend at home, humor only when it fits); switch in the page's profile menu. Press `q` in the window to quit.
 
 The first run downloads the local Whisper model for the wake word (`WAKE_MODEL`, about 0.5 GB).
 
