@@ -143,6 +143,7 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `zone.py`, `door.py`: when a zone fires; entering or leaving (self-checks: run the file)
 - `vision.py`: pixelates faces, asks the vision model what is happening
 - `conversation.py`, `voice.py`: listens and answers, sleep mode; the AI voice with the Mac `say` fallback
+- `mic.py`: one mic connection; every chunk goes into one ordered queue that the wake listener and the conversation both read (self-check: run the file)
 - `wake.py`: wake word on the phone mic (self-check: run the file)
 - `memory.py`: what was said today, kept for 2 days
 - `table.py`: dishes left on the table after a meal (self-check: run the file)

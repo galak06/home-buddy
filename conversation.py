@@ -3,13 +3,12 @@ import subprocess
 import time
 import threading
 import io
-import urllib.request
 import wave
 
 import numpy as np
-import sounddevice as sd
 
 import config
+import mic
 import memory
 import profiles
 import vision
@@ -48,22 +47,8 @@ def speak_and_wait(text):
 
 
 def mic_chunks():
-    # Yields (rate, 0.1 s of int16 samples) from the phone's mic (IP Webcam) or the Mac's mic
-    if config.MIC == "phone":
-        rate = 44100  # IP Webcam's audio.wav: 44.1 kHz mono 16-bit
-        size = int(rate * CHUNK) * 2
-        with urllib.request.urlopen(config.PHONE_AUDIO_URL, timeout=10) as resp:
-            resp.read(44)  # wav header
-            while True:
-                data = resp.read(size)
-                if len(data) < size:
-                    return
-                yield rate, np.frombuffer(data, dtype="<i2")
-    else:
-        with sd.InputStream(samplerate=RATE, channels=1, dtype="int16") as stream:
-            while True:
-                data, _ = stream.read(int(RATE * CHUNK))
-                yield RATE, data[:, 0].copy()
+    # Yields (rate, 0.1 s of int16 samples) from the one shared, ordered mic queue (mic.py)
+    return mic.chunks()
 
 
 def speech_level(data, rate):
