@@ -170,7 +170,7 @@ def ignored_once(answered):
 last_talk = {"history": [], "ended": 0.0}  # the previous conversation, picked up again if it was recent
 
 
-def talk(first_line, first_audio=None, must_hear=None):
+def talk(first_line, first_audio=None, must_hear=None, sure=None):
     # A conversation soon after the last one goes on from it, so "and what about tomorrow?" still makes sense
     recent = time.time() - last_talk["ended"] < config.CONTEXT_MINUTES * 60
     history = list(last_talk["history"][-20:]) if recent else []
@@ -178,13 +178,13 @@ def talk(first_line, first_audio=None, must_hear=None):
         history.append("(השיחה ממשיכה אחרי הפסקה קצרה)")
     said = sum(line.startswith("בן בית:") for line in history)
     try:
-        _talk(history, first_line, first_audio, must_hear)
+        _talk(history, first_line, first_audio, must_hear, sure)
     finally:
         if sum(line.startswith("בן בית:") for line in history) > said:  # only real exchanges, not noise or false wakes
             last_talk.update(history=history, ended=time.time())
 
 
-def _talk(history, first_line, first_audio, must_hear):
+def _talk(history, first_line, first_audio, must_hear, sure=None):
     # Say the opening line, then go back and forth until they stop answering.
     # With first_audio (someone called her by name), answer what they said instead of opening.
     if first_audio is None:
@@ -200,7 +200,12 @@ def _talk(history, first_line, first_audio, must_hear):
             if turn == 0 and first_audio is None:
                 ignored_once(False)
             return
-        voice.ack()  # heard them: a short "אהה" now, the answer follows
+        # heard them: a short "אהה" now, the answer follows. On a wake only once the second local check
+        # confirms her name, or every false wake (TV, noise) would say "אהה, רגע" into the room.
+        if turn or sure is None:
+            voice.ack()
+        else:
+            threading.Thread(target=lambda: sure() and voice.ack(), daemon=True).start()
         try:
             answer = reply(history, audio)
         except Exception as e:  # a slow or broken model call must not end in silence

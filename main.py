@@ -177,7 +177,7 @@ def wake_up(audio, sure=lambda: False):
     def run():
         try:
             # the talk model often drops the name from its transcript: when the Mac heard it for sure, any real words will do
-            conversation.talk(None, first_audio=audio, must_hear=lambda heard: wake.has_name(heard) or (sure() and heard.strip()))
+            conversation.talk(None, first_audio=audio, must_hear=lambda heard: wake.has_name(heard) or (sure() and heard.strip()), sure=sure)
         finally:
             talking.release()
     threading.Thread(target=run, daemon=True).start()

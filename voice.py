@@ -113,6 +113,7 @@ def ack():
     path = os.path.join(ACK_DIR, f"{profiles.PROFILES[config.PROFILE]['tts_voice']}-{ACKS.index(word)}.pcm")
 
     def run():
+        print(f"  ack: {word}")
         recent[:] = [(t, line) for t, line in recent if time.time() - t < 30][-2:] + [(time.time(), word)]
         _speaking(1)
         try:
