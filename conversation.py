@@ -198,7 +198,12 @@ def _talk(history, first_line, first_audio, must_hear):
             if turn == 0 and first_audio is None:
                 ignored_once(False)
             return
-        answer = reply(history, audio)
+        try:
+            answer = reply(history, audio)
+        except Exception as e:  # a slow or broken model call must not end in silence
+            print(f"  talk model failed ({e})")
+            speak_and_wait("סליחה, נתקעתי לרגע. תגיד שוב?")
+            return
         if not answer.get("heard", "").strip():
             print("  (only noise)")
             if turn == 0 and first_audio is None:
