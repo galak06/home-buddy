@@ -6,21 +6,65 @@ Her name is **שרה** (`config.NAME`). Say it any time ("שרה, מה השעה?
 
 ## Setup
 
-1. Android phone: install **IP Webcam**, start the server, and put its address in `config.py` (`CAMERA_URL`, `PHONE_AUDIO_URL`).
-2. Python 3.11 on the Mac:
+Step by step, from zero to her first line. About 30 minutes.
+
+**What you need:** a Mac with Apple silicon (M1 or later), an old Android phone, home Wi-Fi, and an OpenRouter account with a few dollars of credit.
+
+### 1. The phone (camera and mic)
+
+1. Install **IP Webcam** (by Pavel Khlebovich) from Google Play.
+2. In the app settings:
+   - **Audio mode**: enabled (she listens through the phone mic).
+   - **Video resolution**: 1920x1080 is enough.
+   - Turn on **Prevent going to sleep** and keep the phone on its charger.
+3. Tap **Start server**. The screen shows an address like `http://192.168.1.218:8080`.
+4. In your router, give the phone a fixed (reserved) IP, so the address never changes.
+5. Mount the phone where it sees the kitchen. If the picture is sideways or upside down, fix it in the app (**Video orientation**).
+6. Put the address in `config.py`: `CAMERA_URL` (`.../video`) and `PHONE_AUDIO_URL` (`.../audio.wav`).
+   Check it: open `http://<phone address>:8080` in a browser on the Mac; you should see the camera.
+
+### 2. The Mac
+
+1. Python 3.11 and the packages:
    ```
    python3.11 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    ```
-3. OpenRouter key in `.env` (not committed):
+2. The first run downloads two models (RF-DETR for people and pets, and Whisper for her name, about 0.5 GB together), so the first start takes a few minutes.
+
+### 3. The OpenRouter key
+
+1. At openrouter.ai: sign up, add credit ($5 lasts a long time), and create an API key.
+2. Put it in `.env` in this folder (never committed):
    ```
    HOME_BUDDY_OPENROUTER_KEY=sk-or-...
    ```
-4. Draw the zones on a live frame and paste the boxes it prints into `config.py`:
-   ```
-   .venv/bin/python pick_zones.py [zone names]
-   ```
-5. Optional: `.venv/bin/python make_stings.py` writes the short sound per profile to `sounds/stings/` (played only with `STING = True`).
+   Then `chmod 600 .env`. Never paste the key into a chat or a file you share.
+3. Privacy needs no account setting: every call asks for zero data retention and no training.
+4. The spending cap is `SPEND_LIMIT_USD` in `config.py` ($5). Past it she switches to the free Mac voice and stops calling the models.
+
+### 4. The zones
+
+Draw the areas she watches (people, the door, the table) on a live frame and paste the boxes it prints into `config.py`:
+```
+.venv/bin/python pick_zones.py [zone names]
+```
+
+### 5. The app and the desktop icon
+
+```
+osacompile -s -o ~/Applications/Sara.app sara.applescript
+osascript -e 'tell application "Finder" to make alias file to POSIX file "'$HOME'/Applications/Sara.app" at POSIX file "'$HOME'/Desktop"'
+```
+If the project is not in `~/Projects/home-buddy`, change `dir` at the top of `sara.applescript` first.
+
+### 6. First start
+
+Double-click **Sara** on the desktop. The portal opens in the browser (http://127.0.0.1:8765) with the live camera. Say "שרה, מה שלומך?" near the phone; she should answer within a few seconds. To stop her, quit the app (Cmd+Q).
+
+**If something does not work:** no video means the phone server is off or its address changed (step 1). No answer to her name: check the phone mic is on (Audio mode) and look at `sara.log`. "Over the limit": raise `SPEND_LIMIT_USD` or add credit.
+
+Optional: `.venv/bin/python make_stings.py` writes the short sound per profile to `sounds/stings/` (played only with `STING = True`).
 
 ## Run
 
