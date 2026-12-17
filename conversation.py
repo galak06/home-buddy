@@ -200,6 +200,7 @@ def _talk(history, first_line, first_audio, must_hear):
             if turn == 0 and first_audio is None:
                 ignored_once(False)
             return
+        voice.ack()  # heard them: a short "אהה" now, the answer follows
         try:
             answer = reply(history, audio)
         except Exception as e:  # a slow or broken model call must not end in silence

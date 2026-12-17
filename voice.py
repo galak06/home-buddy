@@ -1,5 +1,7 @@
 import base64
 import json
+import os
+import random
 import socket
 import subprocess
 import threading
@@ -99,7 +101,62 @@ def output(rate=24000):
     return sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16")
 
 
-def _speak(text):
+ACKS = ["אהה, רגע.", "רגע, רגע.", "אממ, שנייה."]  # one word alone makes the voice model improvise a speech  # a short sound the moment they stop talking, while the answer is still being written
+ACK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sounds", "ack")
+
+
+def ack():
+    """Plays a short "אהה" in her current voice right away; made once with the AI voice, then kept on the Mac."""
+    if spending.over_limit():
+        return
+    word = random.choice(ACKS)
+    path = os.path.join(ACK_DIR, f"{profiles.PROFILES[config.PROFILE]['tts_voice']}-{ACKS.index(word)}.pcm")
+
+    def run():
+        recent[:] = [(t, line) for t, line in recent if time.time() - t < 30][-2:] + [(time.time(), word)]
+        _speaking(1)
+        try:
+            if os.path.exists(path):
+                with output() as out:
+                    out.write(open(path, "rb").read())
+            else:
+                make_ack(path, word)  # silently, for next time: a fresh one is not checked yet
+        finally:
+            _speaking(-1)
+    threading.Thread(target=run, daemon=True).start()
+
+
+class _Silent:
+    def write(self, data):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
+
+
+def make_ack(path, word, tries=3):
+    # The voice model sometimes reads a short text and then improvises for 10 s: keep only a short take
+    global output
+    for _ in range(tries):
+        kept, real = [], output
+        output = lambda rate=24000: _Silent()
+        try:
+            _speak(word, keep=kept)
+        finally:
+            output = real
+        pcm = b"".join(kept)
+        if 0 < len(pcm) <= 2.5 * 24000 * 2:
+            os.makedirs(ACK_DIR, exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(pcm)
+            return True
+    return False
+
+
+def _speak(text, keep=None):
     try:
         body = {
             "model": config.TTS_MODEL,
@@ -124,7 +181,10 @@ def _speak(text):
                 choices = chunk.get("choices") or [{}]
                 audio = choices[0].get("delta", {}).get("audio") or {}
                 if audio.get("data"):
-                    out.write(base64.b64decode(audio["data"]))
+                    pcm = base64.b64decode(audio["data"])
+                    out.write(pcm)
+                    if keep is not None:
+                        keep.append(pcm)
         openrouter.log_call(config.TTS_MODEL, usage)  # once per line, so a repeated usage chunk can't count twice
     except Exception as e:
         print(f"  AI voice failed ({e}), using say")

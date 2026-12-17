@@ -13,3 +13,4 @@ android/build/
 android/*.apk
 android/*.idsig
 .claude/
+sounds/ack/
