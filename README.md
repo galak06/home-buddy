@@ -112,7 +112,7 @@ By default she talks through the Mac's speakers. The small **Sara speaker** Andr
 3. On the Mac: `adb pair <ip:port> <code>`, then `adb connect <ip:port shown under Wireless debugging>`, then `./android/build.sh install`
 4. Open **Sara speaker** on the phone once (allow notifications), and add `PHONE_SPEAKER=1` to `.env`.
 
-If the phone app can't be reached she falls back to the Mac's speakers.
+If the phone app can't be reached she falls back to the Mac's speakers. Tested on a Galaxy S10+ (Android 12). On Samsung, set Settings, Apps, Sara speaker, Battery to **Unrestricted** so it is not stopped at night, and open the app once after the phone restarts.
 
 ## Conversation context
 
@@ -121,14 +121,19 @@ A new conversation within `CONTEXT_MINUTES` (15) of the last one picks it up aga
 ## When she stays quiet
 
 She speaks on her own only when it fits; her name always works.
-- **Night:** silent between `QUIET_HOURS` (23:00 to 07:00).
+- **Night:** silent between `QUIET_HOURS` (23:00 to 07:00): no opening lines, door greetings or animal sounds.
 - **Ignored:** if nobody answers her opening line `IGNORED_LIMIT` times in a row (2), she keeps quiet for an hour.
 - **Not her business:** the vision model skips people on the phone, in a serious talk or an argument, sad, or focused on something.
-- **Asleep:** "שרה, לכי לישון" until her name is called.
+- **Asleep:** "שרה, לכי לישון" until her name is called (instructions still waiting in line are dropped).
+- **Quiet for an hour:** the portal button. Calling her name ends any quiet pause.
 
 ## Wake word
 
-Between conversations the Mac listens to the phone mic and checks every spoken phrase for her name with local Whisper (`mlx-whisper`); nothing is uploaded until it hears it. Then the conversation model must also hear the name (or, when the Mac heard it clearly, any real words), so noise and TV rarely wake her. "היא שרה" (the verb, "she sings") does not count. Turn it off with `WAKE = False`.
+The Mac listens to the phone mic and checks every spoken phrase for her name with local Whisper (`mlx-whisper`); nothing is uploaded until it hears it. Then the conversation model must also hear the name (or, when the Mac heard it clearly, any real words), so noise and TV rarely wake her. "היא שרה" (the verb, "she sings") does not count. Turn it off with `WAKE = False`.
+
+**Instruction queue:** she keeps listening while she talks or waits for the model. "שרה, תוסיפי חלב" said then waits in line (up to 3) and is handled right after, in order. Her own voice, also the echo just after she stops, never counts as an instruction.
+
+**When the model is slow:** if the conversation model fails or times out, she says so out loud ("סליחה, נתקעתי לרגע") instead of going silent.
 
 ## Timer and shopping list
 
@@ -160,7 +165,8 @@ prints spend per day and per model (from `spending.csv` and `calls.csv`).
 - `vision.py`: pixelates faces, asks the vision model what is happening
 - `conversation.py`, `voice.py`: listens and answers, sleep mode; the AI voice with the Mac `say` fallback
 - `mic.py`: one mic connection; every chunk goes into one ordered queue that the wake listener and the conversation both read (self-check: run the file)
-- `wake.py`: wake word on the phone mic (self-check: run the file)
+- `wake.py`: wake word on the phone mic, and the instruction queue (self-check: run the file)
+- `android/`: the Sara speaker phone app (plain Java, `build.sh` builds and installs it)
 - `memory.py`: what was said today, kept for 2 days
 - `table.py`: dishes left on the table after a meal (self-check: run the file)
 - `shopping.py`: the shopping list (self-check: run the file)
