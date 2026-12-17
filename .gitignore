@@ -11,3 +11,4 @@ sara.log
 sara.pid
 android/build/
 android/*.apk
+android/*.idsig
