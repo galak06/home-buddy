@@ -11,6 +11,8 @@ def _env(name, default):
     return os.environ.get(name, default)
 
 
+# The room she lives in, in Hebrew without "ה" (מטבח, סלון, משרד); her lines say במטבח, המטבח...
+ROOM = _env("ROOM", "מטבח")
 PHONE = _env("PHONE_ADDRESS", "http://192.168.1.20:8080")  # IP Webcam app on the Android phone
 CAMERA_URL = PHONE + "/video"
 
@@ -85,8 +87,8 @@ ZONES = [
         "box": (0, 0, 1920, 1080),
         "dwell": 2,
         "cooldown": 30,
-        "activity": "יש אדם במטבח (כל פעולה נחשבת). פנה אליו בחום ובהומור לפי מה שהוא עושה עכשיו, ואם הוא עושה מטלה (שוטף כלים, מנקה, מבשל, מסדר) תן לו עידוד ופרגון מצחיק. אפשר לשאול שאלה קצרה",
-        "phrase": "היי, מה קורה במטבח?",
+        "activity": f"יש אדם ב{ROOM} (כל פעולה נחשבת). פנה אליו בחום ובהומור לפי מה שהוא עושה עכשיו, ואם הוא עושה מטלה (שוטף כלים, מנקה, מבשל, מסדר) תן לו עידוד ופרגון מצחיק. אפשר לשאול שאלה קצרה",
+        "phrase": f"היי, מה קורה ב{ROOM}?",
     },
     {
         "name": "pets",
@@ -95,7 +97,7 @@ ZONES = [
         "box": (0, 0, 1920, 1080),  # anywhere in the kitchen
         "dwell": 3,
         "cooldown": 600,  # once every 10 minutes at most
-        "activity": "ציפור נמצאת במטבח. פנה אליה ישירות בחיבה ובהומור, לפי מה שהיא עושה",
+        "activity": f"ציפור נמצאת ב{ROOM}. פנה אליה ישירות בחיבה ובהומור, לפי מה שהיא עושה",
         "phrase": "שלום חמוד",
     },
     {

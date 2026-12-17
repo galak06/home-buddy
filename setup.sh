@@ -38,6 +38,12 @@ case "$PHONE" in http*) ;; *) PHONE="http://$PHONE" ;; esac
 put PHONE_ADDRESS "$PHONE"
 if curl -s -m 5 -o /dev/null "$PHONE/shot.jpg"; then echo "OK: the camera answers"; else echo "Warning: no answer from $PHONE. Check the phone is on the same Wi-Fi and the server is started."; fi
 
+OLDROOM=$(get ROOM)
+read -r -p "Which room is the phone in, in Hebrew without ה (מטבח, סלון, משרד)${OLDROOM:+ [$OLDROOM]}: " ROOM
+ROOM=${ROOM:-${OLDROOM:-מטבח}}
+put ROOM "$ROOM"
+echo "OK: she lives in the $ROOM"
+
 say_step "4/5  The OpenRouter key"
 echo "Create one at https://openrouter.ai/keys (add a few dollars of credit first). It is saved only in .env on this Mac."
 OLDKEY=$(get HOME_BUDDY_OPENROUTER_KEY)
@@ -58,6 +64,6 @@ rm -r "$TMP"
 echo "OK"
 
 printf "\n\033[1mDone.\033[0m Next:\n"
-echo "  1. Mark the kitchen areas once:  .venv/bin/python pick_zones.py"
+echo "  1. Mark the room areas once:  .venv/bin/python pick_zones.py"
 echo "  2. Double-click Sara on the desktop. The first start downloads the models (a few minutes)."
 echo "  3. Say \"שרה, מה שלומך?\" near the phone."

@@ -2,6 +2,7 @@
 import json
 import os
 import time
+from config import ROOM
 
 LOG = os.path.join(os.path.dirname(__file__), "memory.jsonl")
 KEEP_DAYS = 2
@@ -37,5 +38,5 @@ def prompt():
     lines = today()
     if not lines:
         return ""
-    return ("מה כבר נאמר היום במטבח:\n" + "\n".join(lines) +
+    return (f"מה כבר נאמר היום ב{ROOM}:\n" + "\n".join(lines) +
             "\nאל תחזור על אותה בדיחה או ניסוח. מותר לחזור לבדיחה מקודם כקולבק, אם זה מצחיק.")

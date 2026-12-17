@@ -15,7 +15,7 @@ import spending
 
 def system():
     return (
-        "You are only a text-to-speech voice for an Israeli kitchen. "
+        "You are only a text-to-speech voice for an Israeli home. "
         "Read the text inside <say> aloud, word for word, in natural, expressive Israeli Hebrew, "
         f"sounding like {profiles.PROFILES[config.PROFILE]['tts_style']}. Never add, answer, or change anything."
     )

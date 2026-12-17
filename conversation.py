@@ -16,6 +16,7 @@ import vision
 import voice
 import openrouter
 import shopping
+from config import ROOM
 
 RATE = 16000
 CHUNK = 0.1  # seconds per mic read
@@ -164,7 +165,7 @@ def talk(first_line, first_audio=None, must_hear=None):
         speak_and_wait(first_line)
     else:
         # neutral on purpose: "someone called you" made the model hear her name in plain noise (2 of 4 tries)
-        history = ["(הקלטה מהמטבח. ייתכן שלא פנו אלייך בכלל: תמלל רק מה שבאמת נאמר)"]
+        history = [f"(הקלטה מה{ROOM}. ייתכן שלא פנו אלייך בכלל: תמלל רק מה שבאמת נאמר)"]
     for turn in range(config.MAX_TURNS):
         audio = first_audio if turn == 0 and first_audio is not None else record()
         if audio is None:

@@ -1,6 +1,6 @@
 # home-buddy
 
-A phone camera watches the kitchen. When someone stays in a zone, a vision model checks what they are really doing and says a funny Hebrew line, then talks with them. It greets people coming in through the brown door and reminds people leaving. Faces and the fridge photos are pixelated on the Mac before any picture is uploaded.
+A phone camera watches a room of your home: the kitchen, the living room, a kids' room or the office (`ROOM` in `.env`, asked by `setup.sh`). When someone stays in a zone, a vision model checks what they are really doing and says a funny Hebrew line, then talks with them. It greets people coming in through the front door and reminds people leaving. Faces and the fridge photos are pixelated on the Mac before any picture is uploaded.
 
 Her name is **שרה** (`config.NAME`). Say it any time ("שרה, מה השעה?") and she answers. Tell her "שרה, לכי לישון" and she stays silent (no lines, door greetings or animal sounds) until her name is called again; the camera keeps watching. A restart wakes her.
 
@@ -17,7 +17,7 @@ Her name is **שרה** (`config.NAME`). Say it any time ("שרה, מה השעה?
    ./setup.sh
    ```
    It installs the packages, asks for the phone address and your OpenRouter key (saved only in `.env`), and puts a **Sara** app on the desktop.
-3. Mark your kitchen once: `.venv/bin/python pick_zones.py`. Then set `DOOR_BOX` (the entrance door) and `TABLE_BOX` (the dining table) in `config.py`: pixel boxes `(x1, y1, x2, y2)` on the full camera frame. If one is not in view, put its box in an empty corner.
+3. Mark the room once: `.venv/bin/python pick_zones.py`. Then set `DOOR_BOX` (the entrance door) and `TABLE_BOX` (the dining table) in `config.py`: pixel boxes `(x1, y1, x2, y2)` on the full camera frame. If one is not in view, put its box in an empty corner.
 4. Double-click **Sara**. Say "שרה, מה שלומך?" near the phone.
 
 The steps below are the same setup by hand, with more detail.
@@ -31,7 +31,7 @@ The steps below are the same setup by hand, with more detail.
    - Turn on **Prevent going to sleep** and keep the phone on its charger.
 3. Tap **Start server**. The screen shows an address like `http://192.168.1.20:8080`.
 4. In your router, give the phone a fixed (reserved) IP, so the address never changes.
-5. Mount the phone where it sees the kitchen. If the picture is sideways or upside down, fix it in the app (**Video orientation**).
+5. Mount the phone where it sees the room. If the picture is sideways or upside down, fix it in the app (**Video orientation**).
 6. Put the address in `.env` (setup.sh does this): `PHONE_ADDRESS=http://<phone address>:8080`.
    Check it: open `http://<phone address>:8080` in a browser on the Mac; you should see the camera.
 
