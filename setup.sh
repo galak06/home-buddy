@@ -38,12 +38,6 @@ case "$PHONE" in http*) ;; *) PHONE="http://$PHONE" ;; esac
 put PHONE_ADDRESS "$PHONE"
 if curl -s -m 5 -o /dev/null "$PHONE/shot.jpg"; then echo "OK: the camera answers"; else echo "Warning: no answer from $PHONE. Check the phone is on the same Wi-Fi and the server is started."; fi
 
-OLDROOM=$(get ROOM)
-read -r -p "Which room is the phone in, in Hebrew without ה (מטבח, סלון, משרד)${OLDROOM:+ [$OLDROOM]}: " ROOM
-ROOM=${ROOM:-${OLDROOM:-מטבח}}
-put ROOM "$ROOM"
-echo "OK: she lives in the $ROOM"
-
 say_step "4/5  The OpenRouter key"
 echo "Create one at https://openrouter.ai/keys (add a few dollars of credit first). It is saved only in .env on this Mac."
 OLDKEY=$(get HOME_BUDDY_OPENROUTER_KEY)
@@ -52,6 +46,16 @@ KEY=${KEY:-$OLDKEY}
 [ -n "$KEY" ] || { echo "The key is needed."; exit 1; }
 put HOME_BUDDY_OPENROUTER_KEY "$KEY"
 echo "OK"
+
+OLDROOM=$(get ROOM)
+echo "Looking at the camera to see which room it is..."
+GUESS=$(.venv/bin/python detect_room.py 2>/dev/null | tail -1 || true)
+DEFAULT=${OLDROOM:-${GUESS:-מטבח}}
+[ -n "$GUESS" ] && echo "She thinks it is: $GUESS"
+read -r -p "Room, in Hebrew without ה (Enter for $DEFAULT): " ROOM
+ROOM=${ROOM:-$DEFAULT}
+put ROOM "$ROOM"
+echo "OK: she lives in the $ROOM"
 
 say_step "5/5  The Sara app and the desktop icon"
 mkdir -p "$HOME/Applications"
