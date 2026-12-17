@@ -24,6 +24,7 @@ def system():
 
 
 _talking = 0  # how many lines are being spoken right now
+last_line = ""  # what she said last: the mic hears her too
 _lock = threading.Lock()
 
 
@@ -43,6 +44,8 @@ def say(text, wait=True):
     if not wait:
         threading.Thread(target=say, args=(text,), daemon=True).start()
         return
+    global last_line
+    last_line = text
     _speaking(1)
     try:
         subprocess.run(["say", "-v", config.VOICE, text])
@@ -55,6 +58,8 @@ def speak(text):
     # Streams the AI voice to the speakers as it arrives; falls back to macOS say.
     if spending.over_limit():
         return say(text)  # over the cap: the free voice, also for timers and wake replies
+    global last_line
+    last_line = text
     _speaking(1)
     try:
         _speak(text)

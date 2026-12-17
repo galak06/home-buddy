@@ -241,7 +241,7 @@ def main():
     if config.WAKE:
         # the listener pauses in conversations and while she speaks, so it never hears her own voice
         busy = lambda: talking.locked() or voice.speaking()
-        threading.Thread(target=wake.listen, args=(busy, wake_up), daemon=True).start()
+        threading.Thread(target=wake.listen, args=(busy, wake_up, conversation.listening.is_set), daemon=True).start()
     print("Home buddy is watching...")
 
     while True:

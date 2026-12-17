@@ -1,5 +1,6 @@
 """Wake word: between conversations, listen on the phone mic for her name (config.NAME). Runs on the Mac (local Whisper)."""
 import re
+import threading
 import time
 
 import numpy as np
@@ -26,7 +27,7 @@ def to_16k(chunks, rate):
 
 
 def phrases(busy):
-    """Yields (chunks, rate) for each loud phrase; stops reading while busy() so a conversation owns the mic."""
+    """Yields (chunks, rate) for each loud phrase; stops while busy() (a conversation records its own answer)."""
     levels, chunks, quiet, before = [], [], 0.0, []
     for rate, data in conversation.mic_chunks():
         if busy():
@@ -49,7 +50,27 @@ def phrases(busy):
             chunks, quiet = [], 0.0
 
 
-def listen(busy, on_wake):
+pending = []  # (wav, sure) of instructions said while she was busy, oldest first
+MAX_PENDING = 3
+
+
+def her_own_words(text, line):
+    # The mic hears her voice too: a phrase mostly made of the words she was just saying is her, not a person
+    words = [w for w in text.replace(",", " ").replace(".", " ").split() if len(w) > 1]
+    return bool(words) and sum(w in line for w in words) >= 0.6 * len(words)
+
+
+def drain(busy, on_wake):
+    # Once she is free, the waiting instructions are handled one by one, in the order they were said
+    while True:
+        time.sleep(0.3)
+        if pending and not busy():
+            on_wake(*pending.pop(0))
+
+
+def listen(busy, on_wake, deaf=lambda: False):
+    """busy(): she is talking or mid-conversation, so a heard name waits in line. deaf(): a conversation records itself."""
+    threading.Thread(target=drain, args=(busy, on_wake), daemon=True).start()
     while True:
         try:
             import mlx_whisper  # loaded here: heavy, and only this thread needs it
@@ -60,17 +81,24 @@ def listen(busy, on_wake):
             time.sleep(30)
     print(f"wake: listening for {config.NAME}")
     while True:
-        if busy():
-            time.sleep(0.5)
+        if deaf():
+            time.sleep(0.2)
             continue
         try:
-            for chunks, rate in phrases(busy):
+            for chunks, rate in phrases(deaf):
                 audio = to_16k(chunks, rate)
                 text = mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he",
                                                initial_prompt=config.NAME)["text"]  # the hint makes it spell her name right
                 if has_name(text):
                     # the hint also invents her name in noise; heard again without it = surely said
                     sure = has_name(mlx_whisper.transcribe(audio, path_or_hf_repo=config.WAKE_MODEL, language="he")["text"])
+                    if busy():
+                        import voice
+                        if her_own_words(text, voice.last_line) or len(pending) >= MAX_PENDING:
+                            continue
+                        print(f"wake: {text.strip()} (waits in line)")
+                        pending.append((conversation.to_wav(chunks, rate), sure))
+                        continue
                     print(f"wake: {text.strip()}{' (sure)' if sure else ''}")
                     on_wake(conversation.to_wav(chunks, rate), sure)
         except Exception as e:
@@ -81,4 +109,6 @@ def listen(busy, on_wake):
 if __name__ == "__main__":
     assert has_name(" שרה, מה שע?") and has_name("שרה איפה משקפיים") and has_name("היי סרה")
     assert not has_name("היא שרה בבית") and not has_name("ואני שרה שיר") and not has_name("השר אמר היום") and not has_name("שרון הגיע") and not has_name("מה נשמע היום בחדשות")
+    assert her_own_words(" אני שרה, ואני כאן.", "היי, אני שרה, ואני כאן בשבילך")
+    assert not her_own_words("שרה תוסיפי חלב", "היי, אני שרה, ואני כאן בשבילך")
     print("wake self-check ok")

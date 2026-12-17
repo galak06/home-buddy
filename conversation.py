@@ -64,7 +64,18 @@ def threshold(levels):
     return max(config.SPEECH_LEVEL, np.percentile(levels, 20) * config.SPEECH_OVER_NOISE)
 
 
+listening = threading.Event()  # set while a conversation records an answer: it hears that speech itself
+
+
 def record():
+    listening.set()
+    try:
+        return _record()
+    finally:
+        listening.clear()
+
+
+def _record():
     # Wait up to LISTEN_SECONDS for speech, then stop after SILENCE_SECONDS of quiet.
     # Room noise (fridge, fan, TV) is a low percentile of all levels so far, re-judged every
     # chunk, so an answer that starts right away is still caught once a pause shows the noise.
