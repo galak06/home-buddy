@@ -4,10 +4,12 @@ import os
 import random
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.parse
 import urllib.request
+import wave
 
 import sounddevice as sd
 
@@ -99,6 +101,24 @@ def output(rate=24000):
         except OSError as e:
             print(f"  phone speaker unreachable ({e}), using the Mac")
     return sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16")
+
+
+def play_file(path, times=1):
+    """Plays a sound file (mp3, wav...) where her voice plays, the phone's speaker if set, in the background."""
+    def run():
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = os.path.join(tmp, "s.wav")
+            subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@24000", "-c", "1", path, wav], check=True)
+            with wave.open(wav) as w:
+                pcm = w.readframes(w.getnframes())
+        _speaking(1)  # her own sound: the wake listener must not take it for speech
+        try:
+            with output(24000) as out:
+                for _ in range(times):
+                    out.write(pcm)
+        finally:
+            _speaking(-1)
+    threading.Thread(target=run, daemon=True).start()
 
 
 ACKS = ["אהה, רגע.", "רגע, רגע.", "אממ, שנייה."]  # one word alone makes the voice model improvise a speech  # a short sound the moment they stop talking, while the answer is still being written

@@ -1,5 +1,4 @@
 import os
-import subprocess
 import sys
 import threading
 import time
@@ -41,7 +40,7 @@ def play(zone):
     path = os.path.join(os.path.dirname(__file__), zone["sound"])
     times = zone.get("repeat", 1)
     if os.path.exists(path):
-        threading.Thread(target=lambda: [subprocess.run(["afplay", path]) for _ in range(times)], daemon=True).start()
+        voice.play_file(path, times)
     else:
         voice.say(" ".join([zone["phrase"]] * times), wait=False)
 
