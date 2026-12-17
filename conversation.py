@@ -157,6 +157,18 @@ def ring(label):
 asleep = threading.Event()
 
 
+ignored = 0  # her own opening lines in a row that got no answer
+quiet_until = 0.0  # after IGNORED_LIMIT of them she keeps quiet until this time
+
+
+def ignored_once(answered):
+    global ignored, quiet_until
+    ignored = 0 if answered else ignored + 1
+    if ignored >= config.IGNORED_LIMIT:
+        ignored, quiet_until = 0, time.time() + config.IGNORED_PAUSE_SECONDS
+        print(f"  (ignored {config.IGNORED_LIMIT} times: quiet for {config.IGNORED_PAUSE_SECONDS // 60} min)")
+
+
 def talk(first_line, first_audio=None, must_hear=None):
     # Say the opening line, then go back and forth until they stop answering.
     # With first_audio (someone called her by name), answer what they said instead of opening.
@@ -170,11 +182,17 @@ def talk(first_line, first_audio=None, must_hear=None):
         audio = first_audio if turn == 0 and first_audio is not None else record()
         if audio is None:
             print("  (no answer)")
+            if turn == 0 and first_audio is None:
+                ignored_once(False)
             return
         answer = reply(history, audio)
         if not answer.get("heard", "").strip():
             print("  (only noise)")
+            if turn == 0 and first_audio is None:
+                ignored_once(False)
             return
+        if turn == 0 and first_audio is None:
+            ignored_once(True)
         if turn == 0 and must_hear and not must_hear(answer["heard"]):
             print(f"  (false wake: {answer['heard']})")  # the local check heard the name, the real model did not
             return

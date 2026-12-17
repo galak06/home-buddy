@@ -42,6 +42,12 @@ PHONE_AUDIO_URL = PHONE + "/audio.wav"
 SPEECH_LEVEL = 60  # minimum voice-band loudness that counts as talking (quiet kitchen ~15-28, a voice 50-150)
 SPEECH_OVER_NOISE = 3.0  # talking = this many times louder than the room noise; raise if it reacts to noise
 
+# When she keeps quiet on her own (her name still works): night hours (from, to),
+# and a pause after people ignore her opening line this many times in a row
+QUIET_HOURS = (23, 7)
+IGNORED_LIMIT = 2
+IGNORED_PAUSE_SECONDS = 3600
+
 # Don't speak again in the same zone for this long (also caps model calls)
 COOLDOWN_SECONDS = 60
 # Morning hours (from, to): she gives warm compliments and positive lines instead of teasing
@@ -87,7 +93,7 @@ ZONES = [
         "box": (0, 0, 1920, 1080),
         "dwell": 2,
         "cooldown": 30,
-        "activity": f"יש אדם ב{ROOM} (כל פעולה נחשבת). פנה אליו בחום ובהומור לפי מה שהוא עושה עכשיו, ואם הוא עושה מטלה (שוטף כלים, מנקה, מבשל, מסדר) תן לו עידוד ופרגון מצחיק. אפשר לשאול שאלה קצרה",
+        "activity": f"יש אדם ב{ROOM} (כל פעולה נחשבת). פנה אליו בחום ובהומור לפי מה שהוא עושה עכשיו, ואם הוא עושה מטלה (שוטף כלים, מנקה, מבשל, מסדר) תן לו עידוד ופרגון מצחיק. אפשר לשאול שאלה קצרה. אל תתערב (doing=false) אם מישהו מדבר בטלפון, אנשים באמצע שיחה רצינית או ויכוח, מישהו נראה עצוב או בוכה, או מרוכז במשהו (קורא, עובד, צופה)",
         "phrase": f"היי, מה קורה ב{ROOM}?",
     },
     {

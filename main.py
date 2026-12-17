@@ -84,9 +84,16 @@ def converse(line, sting):
         talking.release()
 
 
+def quiet_hours(hour):
+    start, end = config.QUIET_HOURS
+    return start <= hour or hour < end if start > end else start <= hour < end
+
+
 def can_speak():
-    # She speaks on her own only when not in a conversation and not told to sleep
-    return not talking.locked() and not conversation.asleep.is_set()
+    # She speaks on her own only when not in a conversation, not told to sleep, not at night,
+    # and not right after being ignored; her name always works (wake_up does not ask this)
+    return (not talking.locked() and not conversation.asleep.is_set()
+            and not quiet_hours(time.localtime().tm_hour) and time.time() >= conversation.quiet_until)
 
 
 def respond(line, talk, sting):
@@ -101,8 +108,8 @@ def check_and_speak(zone):
     # Runs in a thread: a few frames ~0.3 s apart, then ask the vision model.
     talk = zone["action"] == "talk"
     try:
-        if talking.locked():
-            zone.retry_later(time.time())  # in a conversation: try again later, and don't pay for a look
+        if not can_speak():
+            zone.retry_later(time.time())  # talking, asleep or quiet time: try again later, and don't pay for a look
             return
         sting = start_sting() if talk else None
         frames, heads = [], []
@@ -262,7 +269,7 @@ def main():
             else:
                 threading.Thread(target=door_event, args=(event,), daemon=True).start()
         if dining.update([foot for kind, foot, _ in found if kind == "person"], now) \
-                and not conversation.asleep.is_set() and not spending.over_limit():
+                and can_speak() and not spending.over_limit():
             threading.Thread(target=table_check, daemon=True).start()
         view = frame.copy()
         cv2.rectangle(view, config.DOOR_BOX[:2], config.DOOR_BOX[2:], (40, 90, 160), 4)

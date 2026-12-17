@@ -102,6 +102,14 @@ A day of normal family use costs a few cents. Any model on openrouter.ai can be 
 
 **Privacy either way:** only short moments are sent (a frame when someone is in a zone, a few seconds of audio after her name), faces are blurred first, and every request asks the provider for zero data retention and no training.
 
+## When she stays quiet
+
+She speaks on her own only when it fits; her name always works.
+- **Night:** silent between `QUIET_HOURS` (23:00 to 07:00).
+- **Ignored:** if nobody answers her opening line `IGNORED_LIMIT` times in a row (2), she keeps quiet for an hour.
+- **Not her business:** the vision model skips people on the phone, in a serious talk or an argument, sad, or focused on something.
+- **Asleep:** "שרה, לכי לישון" until her name is called.
+
 ## Wake word
 
 Between conversations the Mac listens to the phone mic and checks every spoken phrase for her name with local Whisper (`mlx-whisper`); nothing is uploaded until it hears it. Then the conversation model must also hear the name (or, when the Mac heard it clearly, any real words), so noise and TV rarely wake her. "היא שרה" (the verb, "she sings") does not count. Turn it off with `WAKE = False`.
