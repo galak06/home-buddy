@@ -22,9 +22,11 @@ def add(new):
 
 
 def remove(item):
+    # written aside, then swapped in one step: a crash mid-way keeps the old list, never an empty one
     rest = [x for x in items() if x != item]
-    clear()
-    add(rest)
+    with open(FILE + ".tmp", "w") as f:
+        f.writelines(x + "\n" for x in rest)
+    os.replace(FILE + ".tmp", FILE)
 
 
 def clear():
