@@ -41,6 +41,10 @@ Between conversations the Mac listens to the phone mic and checks every spoken p
 "שרה, שימי טיימר 12 דקות לפסטה": a bell and a spoken line when it ends (even asleep; timers are lost on a restart).
 "שרה, תוסיפי חלב לרשימה", "מה יש ברשימה?", "קניתי הכל": the list lives in `shopping.txt` on the Mac.
 
+## Mac app
+
+`~/Applications/Sara.app` (built from `sara.applescript` with `osacompile -s -o ~/Applications/Sara.app sara.applescript`): opening it starts her and opens the portal, quitting it (Dock or Cmd+Q) stops her. Output goes to `sara.log`.
+
 ## Portal
 
 While she runs, http://127.0.0.1:8765 shows the live camera (with the zone boxes), her state (listening / talking / asleep, people in view), buttons to put her to sleep or wake her and switch character, running timers, the shopping list (✕ removes an item), the models in use, the spend, every line she said and heard (2 days) and every model call with its cost. Local to the Mac only: faces are not blurred on this page.
