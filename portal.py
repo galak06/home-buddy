@@ -36,11 +36,12 @@ img{width:100%;border-radius:8px;background:#000}h2{font-size:15px;margin:0 0 8p
 .me{color:#7fc7ff}.them{color:#ffd27f}table{width:100%;font-size:12px;border-collapse:collapse}
 td{padding:3px 4px;border-bottom:1px solid #2a2a2a;direction:ltr;text-align:left}
 button,select{background:#2f5d8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}
-button.x{background:none;color:#f88;padding:0 8px}.state{font-size:18px;font-weight:600}
+button.x{background:none;color:#f88;padding:0 8px}.state{font-size:18px;font-weight:600;margin-bottom:10px;min-height:24px}
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 input{background:#2a2a2a;color:#eee;border:0;border-radius:8px;padding:8px 10px;font-size:14px;flex:1;min-width:0}
 form{display:flex;gap:8px;margin-top:8px}button.quiet{background:#555}
-.mic{display:inline-flex;gap:8px;align-items:center}.meter{width:90px;height:8px;background:#333;border-radius:4px;overflow:hidden}
+.mic{display:inline-flex;gap:8px;align-items:center}#micText{display:inline-block;min-width:150px}
+button{min-width:96px}.meter{width:90px;height:8px;background:#333;border-radius:4px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:#4caf50;transition:width .15s}
 .bars{display:flex;gap:6px;align-items:flex-end;height:90px}.bar{flex:1;text-align:center;font-size:11px;color:#aaa}
 .bar div{background:#2f5d8a;border-radius:4px 4px 0 0;margin-bottom:4px}
@@ -48,7 +49,7 @@ form{display:flex;gap:8px;margin-top:8px}button.quiet{background:#555}
 </style></head><body>
 <header><h1>שרה</h1><span class="pill" id="room"></span><span class="pill mic" id="mic"><span id="micText">🎤</span><span class="meter"><i id="micBar"></i></span></span><span id="models"></span></header>
 <main><div><img id="cam" alt="camera">
-<div class="box"><div class="controls"><span class="state" id="state"></span>
+<div class="box"><div class="state" id="state"></div><div class="controls">
 <button onclick="post('/sleep')">לישון</button><button onclick="post('/wake')">להעיר</button>
 <button class="quiet" id="quiet" onclick="post(this.dataset.on ? '/quiet?minutes=0' : '/quiet?minutes=60')">שקט לשעה</button>
 <select id="profile" onchange="post('/profile?name='+this.value)"></select></div>
