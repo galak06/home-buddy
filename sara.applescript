@@ -8,7 +8,7 @@ end stopSara
 
 on run
 	stopSara()
-	do shell script "cd " & quoted form of dir & " && ./update.sh > sara.log 2>&1; { nohup .venv/bin/python -u main.py >> sara.log 2>&1 & echo $! > sara.pid; }"
+	do shell script "cd " & quoted form of dir & " && { [ -f sara.log ] && mv sara.log sara.log.1; true; } && ./update.sh > sara.log 2>&1; { nohup .venv/bin/python -u main.py >> sara.log 2>&1 & echo $! > sara.pid; }"
 	repeat 30 times
 		delay 2
 		try
