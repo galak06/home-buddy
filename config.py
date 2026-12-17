@@ -22,7 +22,7 @@ VOICE = "Carmit (Enhanced)"  # macOS fallback voice
 # Natural AI voice on OpenRouter (~1 s to start talking); falls back to VOICE if it fails
 TTS_MODEL = "openai/gpt-audio-mini"
 # Personality: seinfeld, savta, sports, butler or coach (see profiles.py)
-PROFILE = "seinfeld"
+PROFILE = "natural"
 # Local spending cap: at this total spend (USD) it stops calling paid models
 # and only uses the fixed phrases and the free Mac voice
 SPEND_LIMIT_USD = 5
